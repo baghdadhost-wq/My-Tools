@@ -7,6 +7,7 @@ struct NetworkToolsApp: App {
     @StateObject private var scanner = Scanner()
     @StateObject private var discoverer = Scanner()
     @StateObject private var sender = Sender()
+    @StateObject private var proxy = ProxyServer()
 
     var body: some Scene {
         WindowGroup {
@@ -15,9 +16,11 @@ struct NetworkToolsApp: App {
                 ScanView().tabItem { Label("المنافذ", systemImage: "door.left.hand.open") }
                 DiscoverView().tabItem { Label("الأجهزة", systemImage: "network") }
                 SendView().tabItem { Label("المرسل", systemImage: "paperplane") }
+                ProxyView().tabItem { Label("البروكسي", systemImage: "arrow.left.arrow.right") }
             }
             .environmentObject(listener)
             .environmentObject(sender)
+            .environmentObject(proxy)
             .environmentObject(ScanHolder(ports: scanner, discover: discoverer))
             .environment(\.layoutDirection, .rightToLeft)
             .onAppear {
@@ -25,6 +28,15 @@ struct NetworkToolsApp: App {
                 let args = ProcessInfo.processInfo.arguments
                 if let i = args.firstIndex(of: "-autostart"), i + 1 < args.count, let ps = Detect.parsePorts(args[i + 1]) {
                     listener.start(ports: ps, tcp: true, udp: args.contains("-udp"), mode: .smart, custom: "", banner: "")
+                }
+                if let i = args.firstIndex(of: "-autoproxy"), i + 2 < args.count, let m = ProxyMode(rawValue: args[i + 1]), let port = UInt16(args[i + 2]) {
+                    let target = i + 3 < args.count && !args[i + 3].hasPrefix("-") ? args[i + 3] : ""
+                    _ = proxy.start(mode: m, port: port, target: target, insecure: false)
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 14) {
+                        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                        let text = proxy.flows.map { "flow \($0.kind) \($0.method) \($0.url.isEmpty ? $0.host : $0.url) status=\($0.status) req=\($0.reqSize) res=\($0.resSize) done=\($0.done) proto=\($0.proto) err=\($0.error) body=\($0.reqBody.prefix(60)) resbody=\($0.resBody.prefix(60))" }.joined(separator: "\n") + "\n"
+                        try? text.write(to: docs.appendingPathComponent("proxy-flows.txt"), atomically: true, encoding: .utf8)
+                    }
                 }
                 if let i = args.firstIndex(of: "-autoscan"), i + 2 < args.count, let ps = Detect.parsePorts(args[i + 2]) {
                     scanner.scanPorts(host: args[i + 1], ports: ps, timeout: 1, banner: true)
@@ -428,5 +440,140 @@ struct SendView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .navigationViewStyle(.stack)
+    }
+}
+
+// MARK: - البروكسي
+
+struct ProxyView: View {
+    @EnvironmentObject var P: ProxyServer
+    @AppStorage("pxMode") private var modeRaw = ProxyMode.forward.rawValue
+    @AppStorage("pxPort") private var port = "8888"
+    @AppStorage("pxTarget") private var target = ""
+    @State private var insecure = false
+    @State private var err = ""
+    @State private var filter = ""
+
+    var mode: ProxyMode { ProxyMode(rawValue: modeRaw) ?? .forward }
+    var ip: String { Detect.localIPs().first?.ip ?? "عنوان الآيفون" }
+
+    var body: some View {
+        NavigationView {
+            List {
+                Section {
+                    Picker("النوع", selection: $modeRaw) { ForEach(ProxyMode.allCases) { Text($0.label).tag($0.rawValue) } }
+                        .pickerStyle(.segmented).disabled(P.running)
+                    LTRField(title: "منفذ الآيفون", text: $port, keyboard: .numberPad).disabled(P.running)
+                    if mode != .forward {
+                        LTRField(title: mode == .reverse ? "http://192.168.1.10:8081" : "192.168.1.10:4370", text: $target, keyboard: .URL).disabled(P.running)
+                    }
+                    if mode != .relay { Toggle("اقبل شهادة الخادم غير الموثوقة", isOn: $insecure).disabled(P.running) }
+                    Button(P.running ? "إيقاف" : "شغّل البروكسي") {
+                        if P.running { P.stop(); return }
+                        hideKeyboard()
+                        err = P.start(mode: mode, port: UInt16(port) ?? 0, target: target, insecure: insecure) ?? ""
+                    }.font(.headline).foregroundColor(P.running ? .red : .accentColor)
+                    if !err.isEmpty { Text(err).foregroundColor(.red).font(.footnote) }
+                } footer: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) { Circle().fill(P.running ? Color.green : Color.gray).frame(width: 8, height: 8); Text(P.status) }
+                        Text(help)
+                    }
+                }
+                Section {
+                    TextField("بحث: موقع، مسار، حالة", text: $filter)
+                    let list = P.flows.filter { f in
+                        let q = filter.trimmingCharacters(in: .whitespaces).lowercased()
+                        return q.isEmpty || [f.host, f.path, f.method, "\(f.status)", f.client, f.kind, f.error].joined(separator: " ").lowercased().contains(q)
+                    }
+                    if list.isEmpty { Text(P.flows.isEmpty ? "الطلبات اللي تمر من البروكسي تطلع هنا." : "ما أكو شي يطابق البحث.").foregroundColor(.secondary) }
+                    ForEach(list.suffix(300).reversed()) { f in
+                        NavigationLink(destination: FlowDetail(f: f)) { FlowRow(f: f) }
+                    }
+                } header: {
+                    HStack {
+                        Text("الطلبات (\(P.flows.count))")
+                        Spacer()
+                        Button("مسح") { P.clear() }.font(.caption)
+                    }
+                }
+            }
+            .listStyle(.insetGrouped)
+            .navigationTitle("البروكسي")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .navigationViewStyle(.stack)
+    }
+
+    var help: String {
+        switch mode {
+        case .forward: return "بالجهاز الثاني: إعدادات الشبكة ← البروكسي ← يدوي، العنوان \(ip) والمنفذ \(port). طلبات HTTP تنسجل كاملة، و HTTPS يمر كنفق (الموقع والحجم بس). خلي التطبيق مفتوح والشاشة شغالة."
+        case .reverse: return "بالجهاز اكتب \(ip) والمنفذ \(port) بدل عنوان الخادم. الآيفون يوصل كل طلب للخادم الحقيقي ويرجّع رده، ويسجّل الاتجاهين."
+        case .relay: return "بالجهاز اكتب \(ip) والمنفذ \(port) بدل الخادم. كل بايت يروح للخادم الحقيقي ويرجع، وينسجل بالاتجاهين (لأي بروتوكول)."
+        }
+    }
+}
+
+struct FlowRow: View {
+    @ObservedObject var f: PFlow
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text(timeText(f.time)).font(.caption.monospacedDigit()).foregroundColor(.secondary)
+                Text(["http": "HTTP", "https": "HTTPS", "tunnel": "نفق", "relay": "تمرير"][f.kind] ?? f.kind).font(.caption.bold()).foregroundColor(.accentColor)
+                if !f.proto.isEmpty { Text(f.proto).font(.caption).foregroundColor(.secondary) }
+                Spacer()
+                if !f.error.isEmpty { Text("خطأ").font(.caption.bold()).foregroundColor(.red) }
+                else if !f.done { ProgressView().scaleEffect(0.6) }
+                else if f.status > 0 { Text("\(f.status)").font(.caption.bold()).foregroundColor(f.status >= 400 ? .red : .green) }
+            }
+            Mono(text: (f.method.isEmpty ? "" : f.method + " ") + f.host + f.path).lineLimit(2)
+            Text("↑\(f.reqSize) ↓\(f.resSize) بايت" + (f.done ? " · \(f.ms) ms" : "")).font(.caption2).foregroundColor(.secondary)
+        }
+    }
+}
+
+struct FlowDetail: View {
+    @ObservedObject var f: PFlow
+    var body: some View {
+        List {
+            Section {
+                Mono(text: (f.method.isEmpty ? "" : f.method + " ") + (f.url.isEmpty ? f.host : f.url))
+                Text("من \(f.client)").font(.footnote)
+                if f.status > 0 { Text("الحالة \(f.status)").font(.footnote.bold()) }
+                Text("↑ \(f.reqSize)  ↓ \(f.resSize) بايت · \(f.ms) ms").font(.footnote)
+                if !f.error.isEmpty { Text(f.error).foregroundColor(.red).font(.footnote) }
+            }
+            if f.kind == "relay" {
+                Section("المحادثة") {
+                    if f.chunks.isEmpty { Text("ما انرسل شي.").foregroundColor(.secondary) }
+                    ForEach(f.chunks) { c in
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text((c.up ? "الجهاز ← الخادم" : "الخادم ← الجهاز") + " · \(c.n) بايت · " + timeText(c.time)).font(.caption.bold()).foregroundColor(c.up ? .blue : .green)
+                            Mono(text: c.text)
+                            if !c.hex.isEmpty { DisclosureGroup("hex") { Mono(text: c.hex) } }
+                        }
+                    }
+                }
+            } else {
+                Section("رؤوس الطلب") { ForEach(Array(f.reqHeaders.enumerated()), id: \.offset) { h in Mono(text: "\(h.element.0): \(h.element.1)") } }
+                if !f.reqBody.isEmpty { Section("جسم الطلب") { Mono(text: f.reqBody); if !f.reqHex.isEmpty { DisclosureGroup("hex") { Mono(text: f.reqHex) } } } }
+                if !f.resHeaders.isEmpty { Section("رؤوس الرد") { ForEach(Array(f.resHeaders.enumerated()), id: \.offset) { h in Mono(text: "\(h.element.0): \(h.element.1)") } } }
+                if !f.resBody.isEmpty { Section("جسم الرد") { Mono(text: f.resBody); if !f.resHex.isEmpty { DisclosureGroup("hex") { Mono(text: f.resHex) } } } }
+            }
+        }
+        .navigationTitle(f.host)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            Button { UIPasteboard.general.string = summary } label: { Image(systemName: "doc.on.doc") }.accessibilityLabel("نسخ")
+        }
+    }
+    var summary: String {
+        var s = "\(f.method) \(f.url.isEmpty ? f.host : f.url)\n" + f.reqHeaders.map { "\($0.0): \($0.1)" }.joined(separator: "\n")
+        if !f.reqBody.isEmpty { s += "\n\n" + f.reqBody }
+        s += "\n\n--- \(f.status)\n" + f.resHeaders.map { "\($0.0): \($0.1)" }.joined(separator: "\n")
+        if !f.resBody.isEmpty { s += "\n\n" + f.resBody }
+        for c in f.chunks { s += "\n\n[\(c.up ? "up" : "down") \(c.n)]\n" + c.text }
+        return s
     }
 }

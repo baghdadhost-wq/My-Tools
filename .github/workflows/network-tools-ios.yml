@@ -63,7 +63,7 @@ jobs:
           ")
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/NetworkTools.app
-          xcrun simctl launch "$UDID" com.baghdadhost.networktools -autostart 18081,18090-18092 -udp -autoscan 127.0.0.1 18081,18090,18099
+          xcrun simctl launch "$UDID" com.baghdadhost.networktools -autostart 18081,18090-18092 -udp -autoscan 127.0.0.1 18081,18090,18099 -autoproxy forward 18097
           sleep 6
           B=http://127.0.0.1:18081
           curl -sS -m 10 "$B/iclock/cdata?SN=TEST123&options=all&pushver=2.2.14&language=69" | tee out/test/handshake.txt
@@ -74,11 +74,13 @@ jobs:
           curl -sS -m 5 "http://127.0.0.1:18091/hello-second-port" || true
           printf 'udp-hello-from-device' | nc -u -w 1 127.0.0.1 18092 || true
           nc -z -w 2 127.0.0.1 18090 || true
-          sleep 3
+          curl -sS -m 10 --noproxy '' -x http://127.0.0.1:18097 -d 'proxied-body' "http://127.0.0.1:18081/via-proxy?x=1" | tee out/test/proxy-reply.txt
+          sleep 8
           xcrun simctl io "$UDID" screenshot out/test/screen.png
           DATA=$(xcrun simctl get_app_container "$UDID" com.baghdadhost.networktools data)
           ls -la "$DATA/Documents"
-          cp "$DATA"/Documents/net-log-*.txt "$DATA"/Documents/scan-result.txt out/test/ || true
+          cp "$DATA"/Documents/net-log-*.txt "$DATA"/Documents/scan-result.txt "$DATA"/Documents/proxy-flows.txt out/test/ || true
+          cat out/test/proxy-flows.txt || true
           LOG=$(ls out/test/net-log-*.txt | head -1)
           cat out/test/scan-result.txt || true
           cat "$LOG"
@@ -99,6 +101,10 @@ jobs:
           grep -q "SN=TEST123" "$LOG" || { echo "FAIL serial"; fail=1; }
           grep -q "^open 18081 HTTP" out/test/scan-result.txt || { echo "FAIL port scan"; fail=1; }
           ! grep -q "^open 18099" out/test/scan-result.txt || { echo "FAIL closed port reported open"; fail=1; }
+          grep -qx "OK" out/test/proxy-reply.txt || { echo "FAIL proxy reply"; fail=1; }
+          grep -q "flow http POST http://127.0.0.1:18081/via-proxy?x=1 status=200" out/test/proxy-flows.txt || { echo "FAIL proxy flow"; fail=1; }
+          grep -q "body=proxied-body" out/test/proxy-flows.txt || { echo "FAIL proxy body"; fail=1; }
+          grep -q "/via-proxy" "$LOG" || { echo "FAIL proxy reached listener"; fail=1; }
           [ $fail = 0 ] && echo "ALL PASSED" | tee out/test/result.txt || { echo "FAILED" | tee out/test/result.txt; exit 1; }
 
       - name: Publish IPA and test results to the ci-network-tools-ios branch
