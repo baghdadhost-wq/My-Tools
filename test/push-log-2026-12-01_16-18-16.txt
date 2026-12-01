@@ -1,0 +1,117 @@
+2026-12-01 16:18:16  بدأ الاستماع: 4 منفذ TCP و UDP (18081، 18090، 18091، 18092) — الرد: عادي. عناوين الآيفون: 192.168.64.5 (en0)
+
+2026-12-01 16:18:22  *** مصدر جديد: 127.0.0.1 اتصل أول مرة (TCP 18081)
+
+2026-12-01 16:18:22  اتصال من 127.0.0.1:51230 → TCP 18081
+
+2026-12-01 16:18:22  من 127.0.0.1:51230 → TCP 18081  GET /iclock/cdata  SN=TEST123
+----- begin -----
+GET /iclock/cdata?SN=TEST123&options=all&pushver=2.2.14&language=69 HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+
+[الرد]
+GET OPTION FROM: TEST123
+ATTLOGStamp=None
+OPERLOGStamp=None
+ATTPHOTOStamp=None
+ErrorDelay=30
+Delay=10
+TransTimes=00:00;14:05
+TransInterval=1
+TransFlag=TransData AttLog	OpLog	EnrollUser	ChgUser
+TimeZone=0
+Realtime=1
+Encrypt=None
+
+----- end -----
+
+2026-12-01 16:18:22  اتصال من 127.0.0.1:51232 → TCP 18081
+
+2026-12-01 16:18:22  من 127.0.0.1:51232 → TCP 18081  POST /iclock/cdata  SN=TEST123
+----- begin -----
+POST /iclock/cdata?SN=TEST123&table=ATTLOG&Stamp=999 HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+Content-Length: 56
+Content-Type: application/x-www-form-urlencoded
+
+[الجسم 56 بايت]
+1	2026-12-01 14:00:00	0	1	0	0
+2	2026-12-01 14:01:00	0	1
+
+
+[الرد]
+OK: 2
+----- end -----
+
+2026-12-01 16:18:22  اتصال من 127.0.0.1:51234 → TCP 18081
+
+2026-12-01 16:18:23  من 127.0.0.1:51234 → TCP 18081  POST /iclock/cdata  SN=TEST123
+----- begin -----
+POST /iclock/cdata?SN=TEST123&table=OPERLOG HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+Transfer-Encoding: chunked
+Content-Type: application/x-www-form-urlencoded
+
+[الجسم 18 بايت]
+USER PIN=1	Name=x
+
+
+[الرد]
+OK: 1
+----- end -----
+
+2026-12-01 16:18:23  اتصال من 127.0.0.1:51236 → TCP 18081
+
+2026-12-01 16:18:23  من 127.0.0.1:51236 → TCP 18081  GET /iclock/getrequest  SN=TEST123
+----- begin -----
+GET /iclock/getrequest?SN=TEST123 HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+
+[الرد]
+OK
+----- end -----
+
+2026-12-01 16:18:23  اتصال من 127.0.0.1:51238 → TCP 18081
+
+2026-12-01 16:18:23  من 127.0.0.1:51238 → TCP 18081: بيانات مو HTTP (10 بايت)
+----- begin -----
+PP\x82}\x08\x00\x00\x00\xe8\x03
+
+[hex]
+0000  50 50 82 7d 08 00 00 00 e8 03
+----- end -----
+
+2026-12-01 16:18:23  اتصال من 127.0.0.1:51240 → TCP 18091
+
+2026-12-01 16:18:23  من 127.0.0.1:51240 → TCP 18091  GET /hello-second-port
+----- begin -----
+GET /hello-second-port HTTP/1.1
+Host: 127.0.0.1:18091
+User-Agent: curl/8.7.1
+Accept: */*
+
+[الرد]
+OK
+----- end -----
+
+2026-12-01 16:18:23  من 127.0.0.1:54141 → UDP 18092: رسالة UDP (21 بايت)
+----- begin -----
+udp-hello-from-device
+
+[hex]
+0000  75 64 70 2d 68 65 6c 6c 6f 2d 66 72 6f 6d 2d 64
+0010  65 76 69 63 65
+----- end -----
+
+2026-12-01 16:18:24  اتصال من 127.0.0.1:51260 → TCP 18090
+
+2026-12-01 16:18:24  من 127.0.0.1:51260 → TCP 18090: انفتح الاتصال وانسد بدون ما يرسل شي
+

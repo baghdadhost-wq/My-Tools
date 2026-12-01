@@ -1,0 +1,12 @@
+GET OPTION FROM: TEST123
+ATTLOGStamp=None
+OPERLOGStamp=None
+ATTPHOTOStamp=None
+ErrorDelay=30
+Delay=10
+TransTimes=00:00;14:05
+TransInterval=1
+TransFlag=TransData AttLog	OpLog	EnrollUser	ChgUser
+TimeZone=0
+Realtime=1
+Encrypt=None
