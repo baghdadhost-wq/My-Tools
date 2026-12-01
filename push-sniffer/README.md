@@ -20,8 +20,8 @@
 
 ## البناء
 
-**ويندوز:** `.github/workflows/push-sniffer-windows.yml` يجرب الأداة (طلبات PUSH وبيانات خام)، ويبني `push-sniffer-windows.zip` (البرنامج وملفات التشغيل والشرح) وينشره بفرع `ci-push-sniffer-windows`. أو محلياً: `cd push-sniffer/windows && GOOS=windows GOARCH=amd64 go build -o pushsniff.exe .`
+**ويندوز:** `.github/workflows/push-sniffer-windows.yml` يجرب الأداة (طلبات PUSH وبيانات خام)، ويبني `push-sniffer-windows.zip` (البرنامج وملفات التشغيل والشرح) وينشره بفرع `ci-push-sniffer-windows` ويا نسخة zip من الكود المصدري (`push-sniffer-windows-source.zip`). أو محلياً: `cd push-sniffer/windows && GOOS=windows GOARCH=amd64 go build -o pushsniff.exe .`
 
-**آيفون:** `.github/workflows/push-sniffer.yml` يبني ملف IPA بدون توقيع (للتنصيب الجانبي)، ويجربه بمحاكي آيفون (طلبات PUSH، منافذ متعددة، UDP، اتصال فارغ، بيانات خام)، وينشر الملف ونتيجة الاختبار بفرع `ci-push-sniffer`.
+**آيفون:** `.github/workflows/push-sniffer.yml` يبني ملف IPA بدون توقيع (للتنصيب الجانبي)، ويجربه بمحاكي آيفون (طلبات PUSH، منافذ متعددة، UDP، اتصال فارغ، بيانات خام)، وينشر الملف ونتيجة الاختبار ونسخة zip من الكود المصدري (`PushSniff-source.zip`) بفرع `ci-push-sniffer`.
 
 كل نسخة تنبني وحدها مع كل تغيير بمجلدها، أو يدوياً من Actions.

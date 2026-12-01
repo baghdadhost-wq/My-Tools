@@ -37,6 +37,11 @@ jobs:
           ls -la out/PushSniff.ipa
           plutil -p "$APP/Info.plist"
 
+      - name: Source code zip
+        run: |
+          git archive --format=zip --prefix=push-sniffer-ios-source/ -o out/PushSniff-source.zip HEAD push-sniffer/ios push-sniffer/README.md
+          unzip -l out/PushSniff-source.zip
+
       - name: Build for simulator
         run: |
           xcodebuild -project push-sniffer/ios/PushSniff.xcodeproj -scheme PushSniff -configuration Debug \
