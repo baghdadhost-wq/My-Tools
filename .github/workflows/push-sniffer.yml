@@ -1,11 +1,11 @@
-name: push-sniffer (iOS)
+name: push-sniffer (iPhone)
 
 # تطبيق آيفون: التقاط أي اتصال يوصل للآيفون (TCP و UDP) وتسجيله حرفياً
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["push-sniffer/**", ".github/workflows/push-sniffer.yml"]
+    paths: ["push-sniffer/ios/**", ".github/workflows/push-sniffer.yml"]
 
 defaults:
   run:
@@ -24,11 +24,11 @@ jobs:
       - name: Generate Xcode project
         run: |
           brew install xcodegen
-          cd push-sniffer && xcodegen generate
+          cd push-sniffer/ios && xcodegen generate
 
       - name: Build IPA (unsigned, for sideloading)
         run: |
-          xcodebuild -project push-sniffer/PushSniff.xcodeproj -scheme PushSniff -configuration Release \
+          xcodebuild -project push-sniffer/ios/PushSniff.xcodeproj -scheme PushSniff -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet build
           APP=build/device/Build/Products/Release-iphoneos/PushSniff.app
@@ -39,7 +39,7 @@ jobs:
 
       - name: Build for simulator
         run: |
-          xcodebuild -project push-sniffer/PushSniff.xcodeproj -scheme PushSniff -configuration Debug \
+          xcodebuild -project push-sniffer/ios/PushSniff.xcodeproj -scheme PushSniff -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
             CODE_SIGNING_ALLOWED=NO -quiet build
 
