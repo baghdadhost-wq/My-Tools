@@ -46,7 +46,7 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/out/push-sniffer"
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o "$GITHUB_WORKSPACE/out/push-sniffer/pushsniff.exe" .
           cp *.bat اقرأني.txt "$GITHUB_WORKSPACE/out/push-sniffer/"
-          cd "$GITHUB_WORKSPACE/out" && zip -qr push-sniffer-windows.zip push-sniffer && rm -rf push-sniffer && ls -la
+          cd "$GITHUB_WORKSPACE/out" && LC_ALL=C.UTF-8 zip -qr push-sniffer-windows.zip push-sniffer && unzip -l push-sniffer-windows.zip && ! unzip -l push-sniffer-windows.zip | grep -q "#U0" && rm -rf push-sniffer && ls -la
 
       - name: Publish to the ci-push-sniffer-windows branch
         env:
