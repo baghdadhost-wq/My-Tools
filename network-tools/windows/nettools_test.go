@@ -146,7 +146,9 @@ func TestListenerModes(t *testing.T) {
 	c, _ := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(p2))
 	c.Close()
 	waitFor(t, "empty conn", func() bool {
-		return findEntry(func(e Entry) bool { return e.Event == "close" && e.Port == p2 && strings.Contains(e.Info, "بدون ما يرسل") }) != nil
+		return findEntry(func(e Entry) bool {
+			return e.Event == "close" && e.Port == p2 && strings.Contains(e.Info, "بدون ما يرسل")
+		}) != nil
 	})
 	// بيانات ثنائية: تنسجل ويا hex
 	c, _ = net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(p2))

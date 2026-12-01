@@ -27,7 +27,7 @@ import (
 //go:embed index.html
 var indexHTML []byte
 
-const version = "2.0.0"
+const version = "2.1.0"
 
 func main() {
 	uiPort := flag.Int("ui", 7070, "منفذ الواجهة (على هذي الحاسبة بس)")
@@ -40,6 +40,7 @@ func main() {
 	exe, _ := os.Executable()
 	logDir := filepath.Join(filepath.Dir(exe), "logs")
 	openLog(logDir)
+	proxyDir(filepath.Join(filepath.Dir(exe), "ca"))
 
 	if *listen != "" {
 		ps, err := parsePorts(*listen)
@@ -71,8 +72,11 @@ func main() {
 		if !L.lastSeen.IsZero() {
 			last = L.lastSeen.Format("15:04:05")
 		}
+		PX.Lock()
+		px := map[string]any{"running": PX.running, "cfg": PX.cfg, "hasCA": PX.ca != nil}
+		PX.Unlock()
 		return map[string]any{"running": L.running, "cfg": L.cfg, "okTCP": L.okTCP, "okUDP": L.okUDP, "failed": L.failed,
-			"ips": localNets(), "log": path, "last": last, "version": version}, nil
+			"ips": localNets(), "log": path, "last": last, "version": version, "proxy": px}, nil
 	})
 	api(mux, "/api/listen", func(r *http.Request) (any, error) {
 		var req struct {
@@ -153,6 +157,47 @@ func main() {
 		}
 		return doSend(req), nil
 	})
+	api(mux, "/api/proxy/start", func(r *http.Request) (any, error) {
+		var c ProxyCfg
+		if err := json.NewDecoder(r.Body).Decode(&c); err != nil {
+			return nil, err
+		}
+		return nil, startProxy(c)
+	})
+	api(mux, "/api/proxy/stop", func(r *http.Request) (any, error) { stopProxy(); return nil, nil })
+	api(mux, "/api/proxy/clear", func(r *http.Request) (any, error) { clearFlows(); return nil, nil })
+	api(mux, "/api/proxy/flows", func(r *http.Request) (any, error) {
+		since, _ := strconv.Atoi(r.URL.Query().Get("since"))
+		return map[string]any{"flows": flowsSince(since)}, nil
+	})
+	api(mux, "/api/proxy/flow", func(r *http.Request) (any, error) {
+		id, _ := strconv.Atoi(r.URL.Query().Get("id"))
+		f := flowByID(id)
+		if f == nil {
+			return nil, fmt.Errorf("الطلب مو موجود")
+		}
+		return f, nil
+	})
+	mux.HandleFunc("/api/proxy/ca", func(w http.ResponseWriter, r *http.Request) {
+		if err := loadCA(); err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		crt, _ := caPaths()
+		b, err := os.ReadFile(crt)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		w.Header().Set("Content-Type", "application/x-x509-ca-cert")
+		w.Header().Set("Content-Disposition", "attachment; filename=NetworkTools-CA.crt")
+		w.Write(b)
+	})
+	mux.HandleFunc("/api/proxy/har", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Disposition", "attachment; filename=network-tools-"+time.Now().Format("2006-01-02_15-04-05")+".har")
+		w.Write(harExport())
+	})
 	mux.HandleFunc("/api/export", func(w http.ResponseWriter, r *http.Request) {
 		es := entriesSince(0, 0)
 		stamp := time.Now().Format("2006-01-02_15-04-05")
@@ -215,7 +260,7 @@ func localOnly(h http.Handler) http.Handler {
 
 func api(mux *http.ServeMux, path string, fn func(*http.Request) (any, error)) {
 	mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
-		if path != "/api/state" && path != "/api/entries" && path != "/api/job" && r.Method != http.MethodPost {
+		if path != "/api/state" && path != "/api/entries" && path != "/api/job" && path != "/api/proxy/flows" && path != "/api/proxy/flow" && r.Method != http.MethodPost {
 			http.Error(w, "POST only", 405)
 			return
 		}

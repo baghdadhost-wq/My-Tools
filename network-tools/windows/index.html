@@ -18,7 +18,9 @@
   header { background: var(--ink); color: #fff; padding: 0 20px; display: flex; align-items: center; gap: 24px; min-height: 52px; flex-wrap: wrap; }
   header h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: .2px; }
   header h1 small { color: #9fb0c2; font-weight: 400; margin-inline-start: 6px; }
-  nav { display: flex; gap: 2px; }
+  nav { display: flex; gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  nav button { white-space: nowrap; }
+  @media (max-width: 700px) { nav { order: 3; width: 100%; } nav button { padding: 10px 10px 9px; } header { padding: 6px 14px 0; gap: 6px 16px; } .live { margin-inline-start: 0; } main { padding: 12px 10px 30px; } }
   nav button { background: none; border: 0; color: #b9c6d3; padding: 15px 14px 13px; font: inherit; cursor: pointer; border-bottom: 3px solid transparent; }
   nav button[aria-selected=true] { color: #fff; border-bottom-color: #4fc3cf; }
   nav button:focus-visible { outline: 2px solid #4fc3cf; outline-offset: -2px; }
@@ -47,14 +49,15 @@
   .msg { font-size: 13px; margin-top: 8px; white-space: pre-line; }
   .msg.err { color: var(--bad); } .msg.ok { color: var(--ok); }
   .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: 14px; align-items: start; }
-  @media (max-width: 1000px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .grid2.wl { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+  @media (max-width: 1000px) { .grid2, .grid2.wl { grid-template-columns: minmax(0, 1fr); } }
   .panel { min-width: 0; overflow-wrap: anywhere; }
   .panel > div:has(> table) , #sources, #sResults, #dResults { overflow-x: auto; }
   table { border-collapse: collapse; width: 100%; font-size: 13px; }
   th { text-align: right; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--line); padding: 6px 8px; white-space: nowrap; }
   td { border-bottom: 1px solid var(--line-2); padding: 6px 8px; vertical-align: top; }
   td.mono, .mono { font-family: var(--mono); font-size: 12.5px; direction: ltr; text-align: left; unicode-bidi: plaintext; }
-  tr.click { cursor: pointer; } tr.click:hover td { background: #f5f8fa; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #f5f8fa; } tr.sel td { background: var(--accent-soft) !important; }
   .tag { display: inline-block; font-size: 11.5px; padding: 0 7px; border-radius: 3px; background: var(--line-2); color: var(--ink-2); white-space: nowrap; line-height: 20px; }
   .tag.k { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   .tag.connect { background: #e8eefc; color: #2a4fb0; } .tag.data, .tag.udp { background: var(--ok-soft); color: var(--ok); }
@@ -92,6 +95,7 @@
     <button role="tab" data-tab="scan" aria-selected="false">فحص المنافذ</button>
     <button role="tab" data-tab="discover" aria-selected="false">اكتشاف الأجهزة</button>
     <button role="tab" data-tab="send" aria-selected="false">المرسل</button>
+    <button role="tab" data-tab="proxy" aria-selected="false">البروكسي</button>
   </nav>
   <div class="live"><span class="dot" id="liveDot"></span><span id="liveText">المستمع مطفي</span></div>
 </header>
@@ -218,6 +222,46 @@
   <div class="panel" id="xResult" hidden></div>
 </section>
 
+<!-- ============ البروكسي ============ -->
+<section id="tab-proxy" hidden>
+  <div class="panel">
+    <div class="row">
+      <label>النوع <select id="pMode">
+        <option value="forward">بروكسي HTTP/HTTPS (تضبطه بالجهاز أو المتصفح)</option>
+        <option value="reverse">وسيط HTTP (الجهاز يرسل للأداة وهي توصله للخادم)</option>
+        <option value="relay">تمرير TCP لأي بروتوكول</option>
+      </select></label>
+      <label>منفذ الأداة <input id="pPort" type="number" value="8888" style="width:100px"></label>
+      <label id="pTargetL" hidden>الخادم الحقيقي <input id="pTarget" dir="ltr" style="width:260px"></label>
+      <label class="chk" id="pMitmL"><input type="checkbox" id="pMitm"> فك HTTPS</label>
+      <label class="chk"><input type="checkbox" id="pInsecure"> اقبل شهادة الخادم غير الموثوقة</label>
+      <button class="btn primary" id="pStart">شغّل البروكسي</button>
+      <button class="btn stop" id="pStop" hidden>إيقاف</button>
+    </div>
+    <div class="msg" id="pMsg"></div>
+    <div class="hint" id="pHelp" style="margin-top:6px"></div>
+    <div id="pCA" class="hint" style="margin-top:6px" hidden>
+      فك HTTPS يحتاج تنصّب شهادة الأداة على الجهاز اللي تفحصه (مرة وحدة): <button class="btn" id="pCABtn">تنزيل الشهادة</button>
+      أو افتح من الجهاز نفسه (والبروكسي شغال) <span class="mono" id="pCAUrl"></span>.
+      على ويندوز: افتحها ← Install Certificate ← Local Machine ← Trusted Root Certification Authorities.
+      على الآيفون: نزّلها من Safari ← الإعدادات ← تم تنزيل ملف تعريف ← تثبيت، وبعدها الإعدادات ← عام ← حول ← إعدادات الثقة بالشهادات ← فعّلها.
+      التطبيقات اللي تتحقق من شهادة معينة (Certificate pinning) ما تنفك.
+    </div>
+  </div>
+  <div class="grid2 wl">
+    <div class="panel">
+      <div class="toolbar">
+        <input type="search" id="pFilter" placeholder="بحث: موقع، مسار، حالة، أو جهاز">
+        <button class="btn" id="pHar">تنزيل HAR</button>
+        <button class="btn" id="pClear">مسح</button>
+        <span class="hint" id="pCount"></span>
+      </div>
+      <div id="pFlows" style="overflow-x:auto"><div class="empty">الطلبات اللي تمر من البروكسي تطلع هنا.</div></div>
+    </div>
+    <div class="panel" id="pDetail"><div class="empty">اضغط على طلب حتى تشوف تفاصيله كاملة.</div></div>
+  </div>
+</section>
+
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -314,6 +358,14 @@ async function state() {
     $('liveText').textContent = s.running ? `يستمع: ${s.okTCP} TCP${s.okUDP ? ' و ' + s.okUDP + ' UDP' : ''}${s.last ? ' — آخر شي ' + s.last : ''}` : 'المستمع مطفي';
     if (s.running && s.failed && s.failed.length) msg($('lMsg'), 'ما انفتح: ' + s.failed.join('، '), 'err');
     $('myIps').textContent = (s.ips || []).map(x => x.ip).join('   ') || '—';
+    if (s.proxy) {
+      PRUN = s.proxy.running;
+      $('pStart').hidden = PRUN; $('pStop').hidden = !PRUN;
+      ['pMode', 'pPort', 'pTarget', 'pMitm', 'pInsecure'].forEach(id => $(id).disabled = PRUN);
+      if (PRUN) $('liveText').textContent += ` · البروكسي على ${s.proxy.cfg.port}`;
+      if (PRUN || s.running) $('liveDot').className = 'dot on';
+    }
+    pSync();
     fillNets(s.ips || []);
   } catch (_) { $('liveText').textContent = 'البرنامج مسدود'; $('liveDot').className = 'dot'; }
 }
@@ -373,6 +425,96 @@ function renderDiscover(j) {
     : `<div class="empty">${j.running ? 'ينتظر...' : 'ما لگيت أجهزة.'}</div>`;
   $('dResults').querySelectorAll('tr[data-host]').forEach(tr => tr.onclick = () => { $('sHost').value = tr.dataset.host; $('sPorts').value = ''; document.querySelector('nav button[data-tab=scan]').click(); });
 }
+
+// ---------- البروكسي ----------
+let PFLOWS = new Map(), PLAST = 0, PSEL = 0, PRUN = false;
+const PHELP = {
+  forward: () => `بالجهاز أو المتصفح: الإعدادات ← الشبكة ← البروكسي ← يدوي، العنوان ${myIP()} والمنفذ ${$('pPort').value}. كل طلب HTTP ينسجل كامل، وHTTPS يمر كنفق (تشوف الموقع والحجم بس) إلا إذا فعّلت «فك HTTPS».`,
+  reverse: () => `بالجهاز اكتب عنوان هذي الحاسبة ${myIP()} والمنفذ ${$('pPort').value} بدل عنوان الخادم. الأداة توصل كل طلب للخادم الحقيقي وترجّع رده، وتسجّل الاتجاهين. هيج تشوف المحادثة بدون ما توقف النظام الشغال.`,
+  relay: () => `بالجهاز اكتب ${myIP()} والمنفذ ${$('pPort').value} بدل الخادم. كل بايت يروح للخادم الحقيقي ويرجع، وينسجل بالاتجاهين (لأي بروتوكول، حتى الثنائي).`,
+};
+const myIP = () => (($('myIps').textContent || '').trim().split(/\s+/)[0]) || 'عنوان هذي الحاسبة';
+function pSync() {
+  const m = $('pMode').value;
+  $('pTargetL').hidden = m === 'forward';
+  $('pTarget').placeholder = m === 'reverse' ? 'http://192.168.1.10:8081' : '192.168.1.10:4370';
+  $('pMitmL').hidden = m !== 'forward';
+  $('pCA').hidden = !(m === 'forward' && $('pMitm').checked);
+  $('pHelp').textContent = PHELP[m]();
+  $('pCAUrl').textContent = `http://${myIP()}:${$('pPort').value}/ca.crt`;
+}
+['pMode', 'pPort', 'pTarget'].forEach(id => { const v = store(id); if (v) $(id).value = v; });
+$('pMitm').checked = store('pMitm') === '1'; $('pInsecure').checked = store('pInsecure') === '1';
+['pMode', 'pMitm'].forEach(id => $(id).onchange = pSync); $('pPort').oninput = pSync; pSync();
+$('pCABtn').onclick = () => location.href = '/api/proxy/ca';
+$('pHar').onclick = () => location.href = '/api/proxy/har';
+$('pClear').onclick = async () => { await post('/api/proxy/clear'); PFLOWS.clear(); PSEL = 0; renderFlows(); $('pDetail').innerHTML = '<div class="empty">اضغط على طلب حتى تشوف تفاصيله كاملة.</div>'; };
+$('pFilter').oninput = () => renderFlows();
+$('pStart').onclick = async () => {
+  ['pMode', 'pPort', 'pTarget'].forEach(id => store(id, $(id).value)); store('pMitm', $('pMitm').checked ? '1' : '0'); store('pInsecure', $('pInsecure').checked ? '1' : '0');
+  try {
+    await post('/api/proxy/start', { mode: $('pMode').value, port: +$('pPort').value, target: $('pTarget').value, mitm: $('pMitm').checked, insecure: $('pInsecure').checked });
+    msg($('pMsg'), 'البروكسي شغال ✓', 'ok');
+  } catch (e) { msg($('pMsg'), e.message, 'err'); }
+  state();
+};
+$('pStop').onclick = async () => { await post('/api/proxy/stop'); msg($('pMsg'), ''); state(); };
+const KIND = { http: 'HTTP', https: 'HTTPS', tunnel: 'نفق', relay: 'تمرير' };
+const size = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? (n / 1024).toFixed(1) + ' KB' : n + ' B';
+function renderFlows() {
+  const q = $('pFilter').value.trim().toLowerCase();
+  const list = [...PFLOWS.values()].filter(f => !q || [f.host, f.path, f.method, f.status, f.client, f.kind, f.proto, f.error].join(' ').toLowerCase().includes(q)).slice(-500).reverse();
+  $('pCount').textContent = PFLOWS.size ? `${list.length} من ${PFLOWS.size}` : '';
+  $('pFlows').innerHTML = list.length ? '<table><thead><tr><th>الوقت</th><th>النوع</th><th>الطلب</th><th>الحالة</th><th>الحجم</th><th>المدة</th></tr></thead><tbody>' +
+    list.map(f => `<tr class="click${f.id === PSEL ? ' sel' : ''}" data-id="${f.id}"><td class="mono" style="white-space:nowrap">${esc(f.t.slice(11, 19))}</td>
+      <td><span class="tag ${f.kind === 'tunnel' ? '' : 'k'}">${KIND[f.kind] || esc(f.kind)}</span>${f.proto ? ` <span class="tag">${esc(f.proto)}</span>` : ''}</td>
+      <td class="mono">${f.method ? `<b>${esc(f.method)}</b> ` : ''}${esc(f.host)}${esc(f.path || '')}</td>
+      <td>${f.error ? '<span class="sev-bad">خطأ</span>' : !f.done ? '<span class="hint">…</span>' : f.status ? `<span class="${f.status >= 400 ? 'sev-bad' : 'sev-ok'}">${f.status}</span>` : '—'}</td>
+      <td class="mono" style="white-space:nowrap">↑${size(f.reqSize)} ↓${size(f.resSize)}</td><td class="mono">${f.done ? f.ms + ' ms' : ''}</td></tr>`).join('') + '</tbody></table>'
+    : `<div class="empty">${PFLOWS.size ? 'ما أكو شي يطابق البحث.' : 'الطلبات اللي تمر من البروكسي تطلع هنا.'}</div>`;
+  $('pFlows').querySelectorAll('tr[data-id]').forEach(tr => tr.onclick = () => showFlow(+tr.dataset.id));
+}
+function hdrTable(h) {
+  const e = Object.entries(h || {});
+  return e.length ? `<table>${e.map(([k, v]) => `<tr><td class="mono" style="width:200px;white-space:nowrap">${esc(k)}</td><td class="mono">${esc(v)}</td></tr>`).join('')}</table>` : '<div class="hint">بدون رؤوس</div>';
+}
+const bodyBlock = (text, hex) => (text ? `<div class="e" style="border:0"><pre>${esc(text)}</pre></div>` : '<div class="hint">بدون جسم</div>') + (hex ? `<details><summary class="hint">hex</summary><div class="e" style="border:0"><pre class="hex">${esc(hex)}</pre></div></details>` : '');
+async function showFlow(id) {
+  PSEL = id; renderFlows();
+  let f; try { f = await getJSON('/api/proxy/flow?id=' + id); } catch (e) { return; }
+  let h = `<h2 class="mono" style="word-break:break-all">${f.method ? esc(f.method) + ' ' : ''}${esc(f.url || f.host + (f.path || ''))}</h2>
+    <div class="kv"><b>من</b><span class="mono">${esc(f.client)}</span><b>النوع</b><span>${KIND[f.kind] || esc(f.kind)}${f.proto ? ' — ' + esc(f.proto) : ''}</span>
+    ${f.status ? `<b>الحالة</b><span class="mono">${f.status} ${esc(f.statusText || '')}</span>` : ''}<b>المدة</b><span class="mono">${f.ms} ms</span>
+    <b>الحجم</b><span class="mono">↑ ${size(f.reqSize)}   ↓ ${size(f.resSize)}</span></div>`;
+  if (f.error) h += `<div class="msg err">${esc(f.error)}</div>`;
+  if (f.kind === 'relay') {
+    h += `<h2 style="margin-top:14px">المحادثة</h2>` + (f.chunks || []).map(c => `<div class="e"><div class="h"><span class="t">${esc(c.t.slice(11))}</span>
+      <span class="tag ${c.dir === 'up' ? 'connect' : 'data'}">${c.dir === 'up' ? 'الجهاز ← الخادم' : 'الخادم ← الجهاز'}</span><span class="hint">${c.n} بايت</span></div>
+      <pre>${esc(c.text)}</pre>${c.hex ? `<details><summary>hex</summary><pre class="hex">${esc(c.hex)}</pre></details>` : ''}</div>`).join('') || '<div class="hint">ما انرسل شي.</div>';
+  } else {
+    h += `<h2 style="margin-top:14px">الطلب</h2>${hdrTable(f.reqHeaders)}${f.method && f.method !== 'CONNECT' ? '<div style="margin-top:6px"></div>' + bodyBlock(f.reqBody, f.reqHex) : ''}
+      <h2 style="margin-top:14px">الرد</h2>${hdrTable(f.resHeaders)}<div style="margin-top:6px"></div>${bodyBlock(f.resBody, f.resHex)}`;
+    if (f.method && f.method !== 'CONNECT' && f.url) h += `<div class="toolbar" style="margin-top:10px"><button class="btn" id="pResend">أرسله مرة ثانية من المرسل</button></div>`;
+  }
+  $('pDetail').innerHTML = h;
+  const rs = $('pResend');
+  if (rs) rs.onclick = () => {
+    $('xProto').value = 'http'; protoSync(); $('xMethod').value = f.method; $('xURL').value = f.url;
+    $('xHeaders').value = Object.entries(f.reqHeaders || {}).filter(([k]) => !/^(content-length|accept-encoding|host)$/i.test(k)).map(([k, v]) => k + ': ' + v).join('\n');
+    $('xBody').value = f.reqHex ? '' : (f.reqBody || '');
+    document.querySelector('nav button[data-tab=send]').click();
+  };
+}
+async function pollFlows() {
+  try {
+    const j = await getJSON('/api/proxy/flows?since=' + PLAST);
+    let changed = false;
+    for (const f of j.flows || []) { const old = PFLOWS.get(f.id); if (!old || old.done !== f.done || old.resSize !== f.resSize) { PFLOWS.set(f.id, f); changed = true; } PLAST = Math.max(PLAST, f.done ? f.id : 0, PLAST); }
+    if (PFLOWS.size > 2000) [...PFLOWS.keys()].slice(0, PFLOWS.size - 2000).forEach(k => PFLOWS.delete(k));
+    if (changed) { renderFlows(); if (PSEL && (j.flows || []).some(f => f.id === PSEL)) showFlow(PSEL); }
+  } catch (_) {}
+}
+setInterval(pollFlows, 1000); pollFlows();
 
 // ---------- المرسل ----------
 function protoSync() {
