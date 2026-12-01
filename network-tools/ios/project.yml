@@ -1,22 +1,22 @@
-name: PushSniff
+name: NetworkTools
 options:
   bundleIdPrefix: com.baghdadhost
   deploymentTarget:
     iOS: "15.0"
 settings:
   base:
-    MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "2"
+    MARKETING_VERSION: "2.0.0"
+    CURRENT_PROJECT_VERSION: "3"
 targets:
-  PushSniff:
+  NetworkTools:
     type: application
     platform: iOS
     sources:
-      - path: PushSniff
+      - path: NetworkTools
     settings:
       base:
-        PRODUCT_NAME: PushSniff
-        PRODUCT_BUNDLE_IDENTIFIER: com.baghdadhost.pushsniff
+        PRODUCT_NAME: NetworkTools
+        PRODUCT_BUNDLE_IDENTIFIER: com.baghdadhost.networktools
         INFOPLIST_FILE: Info.plist
         GENERATE_INFOPLIST_FILE: NO
         TARGETED_DEVICE_FAMILY: "1,2"

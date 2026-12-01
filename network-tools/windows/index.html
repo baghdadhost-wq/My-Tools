@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أدوات الشبكة</title>
+<style>
+  :root {
+    --bg: #eef1f4; --panel: #ffffff; --ink: #1d2733; --ink-2: #536172; --line: #d8dee5; --line-2: #e8ecf0;
+    --accent: #0b6e78; --accent-ink: #ffffff; --accent-soft: #e1f0f1;
+    --ok: #2b7a4b; --ok-soft: #e3f3e9; --warn: #a65314; --warn-soft: #fbeee3; --bad: #b3261e; --bad-soft: #fbe7e6;
+    --mono: Consolas, "Cascadia Mono", "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  input, select, textarea { max-width: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.55 "Segoe UI", Tahoma, "Noto Sans Arabic", system-ui, sans-serif; }
+  header { background: var(--ink); color: #fff; padding: 0 20px; display: flex; align-items: center; gap: 24px; min-height: 52px; flex-wrap: wrap; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  header h1 small { color: #9fb0c2; font-weight: 400; margin-inline-start: 6px; }
+  nav { display: flex; gap: 2px; }
+  nav button { background: none; border: 0; color: #b9c6d3; padding: 15px 14px 13px; font: inherit; cursor: pointer; border-bottom: 3px solid transparent; }
+  nav button[aria-selected=true] { color: #fff; border-bottom-color: #4fc3cf; }
+  nav button:focus-visible { outline: 2px solid #4fc3cf; outline-offset: -2px; }
+  .live { margin-inline-start: auto; font-size: 13px; color: #b9c6d3; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #6b7785; display: inline-block; }
+  .dot.on { background: #45d483; box-shadow: 0 0 0 3px rgba(69,212,131,.18); }
+  main { padding: 18px 20px 40px; max-width: 1500px; margin: 0 auto; }
+  section[hidden] { display: none; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; margin-bottom: 14px; }
+  .panel h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+  label.chk { flex-direction: row; align-items: center; gap: 6px; color: var(--ink); padding-bottom: 7px; }
+  input, select, textarea { font: inherit; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 6px 9px; min-height: 34px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+  input[dir=ltr], textarea[dir=ltr] { text-align: left; font-family: var(--mono); font-size: 13px; }
+  textarea { resize: vertical; min-height: 70px; width: 100%; }
+  button.btn { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 4px; padding: 6px 14px; min-height: 34px; cursor: pointer; }
+  button.btn:hover { background: #f5f7f9; }
+  button.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button.primary:hover { background: #095e67; }
+  button.stop { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .55; cursor: default; }
+  .hint { color: var(--ink-2); font-size: 13px; }
+  .msg { font-size: 13px; margin-top: 8px; white-space: pre-line; }
+  .msg.err { color: var(--bad); } .msg.ok { color: var(--ok); }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 420px); gap: 14px; align-items: start; }
+  @media (max-width: 1000px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .panel { min-width: 0; overflow-wrap: anywhere; }
+  .panel > div:has(> table) , #sources, #sResults, #dResults { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th { text-align: right; font-weight: 600; color: var(--ink-2); border-bottom: 1px solid var(--line); padding: 6px 8px; white-space: nowrap; }
+  td { border-bottom: 1px solid var(--line-2); padding: 6px 8px; vertical-align: top; }
+  td.mono, .mono { font-family: var(--mono); font-size: 12.5px; direction: ltr; text-align: left; unicode-bidi: plaintext; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #f5f8fa; }
+  .tag { display: inline-block; font-size: 11.5px; padding: 0 7px; border-radius: 3px; background: var(--line-2); color: var(--ink-2); white-space: nowrap; line-height: 20px; }
+  .tag.k { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .tag.connect { background: #e8eefc; color: #2a4fb0; } .tag.data, .tag.udp { background: var(--ok-soft); color: var(--ok); }
+  .tag.reply { background: #f1eafb; color: #6b3fb0; } .tag.close { background: var(--line-2); } .tag.note { background: #fff6d6; color: #7a5b00; }
+  .tag.error { background: var(--bad-soft); color: var(--bad); }
+  #log { font-size: 13px; }
+  .e { border-bottom: 1px solid var(--line-2); padding: 7px 2px; }
+  .e .h { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+  .e .t { font-family: var(--mono); font-size: 12px; color: var(--ink-2); direction: ltr; }
+  .e .src { font-family: var(--mono); font-size: 12.5px; direction: ltr; }
+  .e .info { color: var(--ink); unicode-bidi: plaintext; }
+  .e.strong .info { font-weight: 600; }
+  .e pre { margin: 6px 0 0; background: #f6f8fa; border: 1px solid var(--line-2); border-radius: 4px; padding: 8px 10px; font: 12.5px/1.5 var(--mono);
+    direction: ltr; text-align: left; white-space: pre-wrap; word-break: break-all; max-height: 360px; overflow: auto; }
+  .e pre.hex { color: #3d4b5c; }
+  .e details summary { cursor: pointer; color: var(--ink-2); font-size: 12px; margin-top: 4px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 8px; }
+  .toolbar input[type=search] { min-width: 220px; flex: 1; }
+  .bar { height: 6px; background: var(--line-2); border-radius: 3px; overflow: hidden; margin: 10px 0 4px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+  .ips { font-family: var(--mono); font-size: 13px; direction: ltr; display: inline; }
+  .kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; font-size: 13px; }
+  .kv b { color: var(--ink-2); font-weight: 600; }
+  .steps { margin: 0; padding-inline-start: 18px; font-size: 13px; }
+  .empty { color: var(--ink-2); padding: 18px 4px; }
+  .sev-bad { color: var(--bad); font-weight: 600; } .sev-ok { color: var(--ok); font-weight: 600; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>أدوات الشبكة <small id="ver"></small></h1>
+  <nav role="tablist">
+    <button role="tab" data-tab="listen" aria-selected="true">المستمع</button>
+    <button role="tab" data-tab="scan" aria-selected="false">فحص المنافذ</button>
+    <button role="tab" data-tab="discover" aria-selected="false">اكتشاف الأجهزة</button>
+    <button role="tab" data-tab="send" aria-selected="false">المرسل</button>
+  </nav>
+  <div class="live"><span class="dot" id="liveDot"></span><span id="liveText">المستمع مطفي</span></div>
+</header>
+<main>
+
+<!-- ============ المستمع ============ -->
+<section id="tab-listen">
+  <div class="panel">
+    <div class="row">
+      <label>المنافذ <input id="lPorts" dir="ltr" value="8081" style="width:260px" placeholder="8081 أو 80,443,8000-8100"></label>
+      <label class="chk"><input type="checkbox" id="lTCP" checked> TCP</label>
+      <label class="chk"><input type="checkbox" id="lUDP"> UDP</label>
+      <label>الرد <select id="lMode">
+        <option value="smart">ذكي: يقلد خادم بسيط حسب البروتوكول</option>
+        <option value="none">بدون رد: يسمع بس</option>
+        <option value="http">HTTP 200 بنص تختاره</option>
+        <option value="echo">يرجع نفس اللي وصله</option>
+        <option value="custom">نص ثابت تكتبه</option>
+        <option value="close">يسد الاتصال أول ما يوصل شي</option>
+        <option value="zkteco">ملف تعريف: بصمة ZKTeco (ADMS)</option>
+        <option value="zkteco-old">ملف تعريف: بصمة ZKTeco (ADMS قديم)</option>
+      </select></label>
+      <label id="lCustomL" hidden>النص <input id="lCustom" dir="ltr" style="width:240px" placeholder="مثلاً OK\r\n"></label>
+      <button class="btn primary" id="lStart">ابدأ الاستماع</button>
+      <button class="btn stop" id="lStop" hidden>إيقاف</button>
+    </div>
+    <details style="margin-top:10px"><summary class="hint">خيارات متقدمة</summary>
+      <div class="row" style="margin-top:8px">
+        <label>ترحيب أول الاتصال (اختياري) <input id="lBanner" dir="ltr" style="width:320px" placeholder="مثلاً 220 Ready\r\n"></label>
+        <span class="hint">بالنصوص تگدر تكتب ‎\r ‎\n ‎\t و ‎\xNN لبايت بأي قيمة.</span>
+      </div>
+    </details>
+    <div class="msg" id="lMsg"></div>
+    <div class="hint" style="margin-top:6px">عناوين هذي الحاسبة: <span class="ips" id="myIps">—</span>. الأجهزة الثانية ترسل لواحد منها على المنفذ اللي فاتحه. إذا ويندوز سأل عن جدار الحماية، اسمح للشبكات الخاصة والعامة.</div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel">
+      <div class="toolbar">
+        <input type="search" id="lFilter" placeholder="بحث: عنوان، منفذ، بروتوكول، أو كلمة داخل البيانات">
+        <label class="chk"><input type="checkbox" id="lImportant"> المهم بس</label>
+        <label class="chk"><input type="checkbox" id="lFollow" checked> تابع الجديد</label>
+      </div>
+      <div class="toolbar">
+        <button class="btn" id="lExpTxt">تنزيل نص</button>
+        <button class="btn" id="lExpJson">تنزيل JSON</button>
+        <button class="btn" id="lOpenLogs">مجلد السجلات</button>
+        <button class="btn" id="lClear">مسح الشاشة</button>
+        <span class="hint" id="lCount"></span>
+      </div>
+      <div id="log"><div class="empty">ما وصل شي بعد. اضغط «ابدأ الاستماع» وخلي الجهاز الثاني يرسل.</div></div>
+    </div>
+    <div class="panel">
+      <h2>المصادر</h2>
+      <div id="sources"><div class="empty">كل عنوان يتصل يطلع هنا بملخص.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ فحص المنافذ ============ -->
+<section id="tab-scan" hidden>
+  <div class="panel">
+    <div class="row">
+      <label>العنوان <input id="sHost" dir="ltr" style="width:220px" placeholder="192.168.1.10"></label>
+      <label>المنافذ <input id="sPorts" dir="ltr" style="width:240px" placeholder="فارغ = الشائعة"></label>
+      <button class="btn" data-ports="">الشائعة</button>
+      <button class="btn" data-ports="1-1024">1–1024</button>
+      <button class="btn" data-ports="1-65535">كل المنافذ</button>
+      <label>المهلة (ملي ثانية) <input id="sTimeout" type="number" value="800" style="width:110px"></label>
+      <label class="chk"><input type="checkbox" id="sBanner" checked> اقرا ترحيب الخدمة</label>
+      <button class="btn primary" id="sStart">افحص</button>
+      <button class="btn stop" id="sCancel" hidden>إيقاف</button>
+    </div>
+    <div class="bar"><i id="sBar"></i></div>
+    <div class="hint" id="sStatus">فحص TCP بالاتصال الكامل. «مرفوض» يعني الجهاز موجود والمنفذ مسدود. «ما رد» يعني جدار حماية أو الجهاز ما موجود.</div>
+  </div>
+  <div class="panel"><div id="sResults"><div class="empty">النتائج تطلع هنا.</div></div></div>
+</section>
+
+<!-- ============ اكتشاف الأجهزة ============ -->
+<section id="tab-discover" hidden>
+  <div class="panel">
+    <div class="row">
+      <label>الشبكة <input id="dNet" dir="ltr" style="width:200px" placeholder="192.168.1.0/24"></label>
+      <span id="dNets" class="row"></span>
+      <label>المهلة (ملي ثانية) <input id="dTimeout" type="number" value="600" style="width:110px"></label>
+      <button class="btn primary" id="dStart">اكتشف</button>
+      <button class="btn stop" id="dCancel" hidden>إيقاف</button>
+    </div>
+    <div class="bar"><i id="dBar"></i></div>
+    <div class="hint" id="dStatus">يجرب كل عنوان على منافذ شائعة. الجهاز ينحسب موجود إذا قبل الاتصال أو رفضه بنفسه، وعنوان MAC من جدول ARP مال ويندوز. الأجهزة اللي تسكت تماماً ممكن ما تطلع.</div>
+  </div>
+  <div class="panel"><div id="dResults"><div class="empty">الأجهزة تطلع هنا. اضغط على جهاز حتى تفحص منافذه.</div></div></div>
+</section>
+
+<!-- ============ المرسل ============ -->
+<section id="tab-send" hidden>
+  <div class="panel">
+    <div class="row">
+      <label>النوع <select id="xProto">
+        <option value="tcp">TCP</option><option value="udp">UDP</option><option value="tls">TLS (يقرا الشهادة)</option><option value="http">HTTP / HTTPS</option>
+      </select></label>
+      <span class="row" id="xRaw">
+        <label>العنوان <input id="xHost" dir="ltr" style="width:220px" placeholder="192.168.1.10 أو example.com"></label>
+        <label>المنفذ <input id="xPort" type="number" style="width:100px" value="80"></label>
+      </span>
+      <span class="row" id="xHttp" hidden>
+        <label>الطريقة <select id="xMethod"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option><option>OPTIONS</option></select></label>
+        <label>الرابط <input id="xURL" dir="ltr" style="width:420px" placeholder="http://192.168.1.10:8081/path"></label>
+        <label class="chk"><input type="checkbox" id="xInsecure"> اقبل الشهادات غير الموثوقة</label>
+      </span>
+      <label>انتظار الرد (ثواني) <input id="xWait" type="number" value="3" style="width:90px"></label>
+      <button class="btn primary" id="xSend">أرسل</button>
+    </div>
+    <div class="row" id="xRawBody" style="margin-top:10px">
+      <label style="flex:1">البيانات <textarea id="xPayload" dir="ltr" placeholder="GET / HTTP/1.0\r\n\r\n"></textarea></label>
+      <label class="chk"><input type="checkbox" id="xHex"> مكتوبة hex</label>
+    </div>
+    <div class="row" id="xHttpBody" style="margin-top:10px" hidden>
+      <label style="flex:1">الرؤوس (كل سطر Key: Value) <textarea id="xHeaders" dir="ltr" placeholder="Content-Type: application/json"></textarea></label>
+      <label style="flex:1">الجسم <textarea id="xBody" dir="ltr"></textarea></label>
+    </div>
+  </div>
+  <div class="panel" id="xResult" hidden></div>
+</section>
+
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function post(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'خطأ');
+  return j;
+}
+const getJSON = async (url) => { const r = await fetch(url); const j = await r.json(); if (!r.ok) throw new Error(j.error || 'خطأ'); return j; };
+const msg = (el, t, cls) => { el.className = 'msg' + (cls ? ' ' + cls : ''); el.textContent = t; };
+const store = (k, v) => { try { if (v === undefined) return localStorage.getItem('nt.' + k); localStorage.setItem('nt.' + k, v); } catch (_) { return null; } };
+
+// ---------- التبويبات ----------
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('main > section').forEach(s => s.hidden = s.id !== 'tab-' + b.dataset.tab);
+  store('tab', b.dataset.tab);
+});
+{ const t = store('tab'); const b = t && document.querySelector(`nav button[data-tab="${t}"]`); if (b) b.click(); }
+
+// ---------- المستمع ----------
+let LAST = 0, ENTRIES = [], RUNNING = false;
+['lPorts', 'lMode', 'lCustom', 'lBanner'].forEach(id => { const v = store(id); if (v != null) $(id).value = v; });
+['lTCP', 'lUDP'].forEach(id => { const v = store(id); if (v != null) $(id).checked = v === '1'; });
+const modeSync = () => { $('lCustomL').hidden = !['custom', 'http'].includes($('lMode').value); };
+$('lMode').onchange = modeSync; modeSync();
+
+$('lStart').onclick = async () => {
+  ['lPorts', 'lMode', 'lCustom', 'lBanner'].forEach(id => store(id, $(id).value));
+  ['lTCP', 'lUDP'].forEach(id => store(id, $(id).checked ? '1' : '0'));
+  try {
+    await post('/api/listen', { ports: $('lPorts').value, tcp: $('lTCP').checked, udp: $('lUDP').checked, mode: $('lMode').value, custom: $('lCustom').value, banner: $('lBanner').value });
+    msg($('lMsg'), '');
+  } catch (e) { msg($('lMsg'), e.message, 'err'); }
+  state();
+};
+$('lStop').onclick = async () => { await post('/api/stop'); state(); };
+$('lClear').onclick = async () => { await post('/api/clear'); ENTRIES = []; renderLog(); renderSources([]); };
+$('lExpTxt').onclick = () => location.href = '/api/export?f=txt';
+$('lExpJson').onclick = () => location.href = '/api/export?f=json';
+$('lOpenLogs').onclick = () => post('/api/openlogs');
+$('lFilter').oninput = renderLog; $('lImportant').onchange = renderLog;
+
+const EV = { connect: 'اتصال', data: 'بيانات', reply: 'رد', close: 'انسد', udp: 'UDP', note: 'ملاحظة', error: 'خطأ' };
+function entryHTML(e) {
+  const body = [];
+  if (e.text) body.push(`<pre>${esc(e.text)}</pre>`);
+  if (e.hex) body.push(`<details${e.event === 'reply' ? '' : ' open'}><summary>hex</summary><pre class="hex">${esc(e.hex)}</pre></details>`);
+  const big = e.event === 'reply' && body.length ? `<details><summary>محتوى الرد</summary>${body.join('')}</details>` : body.join('');
+  return `<div class="e${e.strong ? ' strong' : ''}"><div class="h">
+    <span class="t">${esc(e.t.slice(11))}</span><span class="tag ${esc(e.event)}">${EV[e.event] || esc(e.event)}</span>
+    ${e.proto ? `<span class="tag">${esc(e.proto)} ${e.port}</span>` : ''}
+    ${e.src ? `<span class="src">${esc(e.src)}</span>` : ''}${e.conn ? `<span class="t">#${e.conn}</span>` : ''}
+    ${e.kind ? `<span class="tag k">${esc(e.kind)}</span>` : ''}
+    <span class="info">${esc(e.info || '')}</span>${e.bytes ? `<span class="hint">${e.bytes} بايت</span>` : ''}
+  </div>${big}</div>`;
+}
+function renderLog() {
+  const q = $('lFilter').value.trim().toLowerCase(), imp = $('lImportant').checked;
+  const list = ENTRIES.filter(e => (!imp || e.strong) && (!q || [e.src, e.proto, e.port, e.kind, e.info, e.text, e.event].join(' ').toLowerCase().includes(q)));
+  const shown = list.slice(-600);
+  $('log').innerHTML = shown.length ? shown.map(entryHTML).join('') : '<div class="empty">' + (ENTRIES.length ? 'ما أكو شي يطابق البحث.' : 'ما وصل شي بعد.') + '</div>';
+  $('lCount').textContent = ENTRIES.length ? `${list.length} من ${ENTRIES.length}` : '';
+  if ($('lFollow').checked) window.scrollTo({ top: document.body.scrollHeight });
+}
+function renderSources(src) {
+  $('sources').innerHTML = src.length ? '<table><thead><tr><th>العنوان</th><th>اتصالات</th><th>رسائل</th><th>المنافذ والبروتوكول</th><th>آخر مرة</th></tr></thead><tbody>' +
+    src.map(s => `<tr class="click" data-ip="${esc(s.ip)}"><td class="mono" style="white-space:nowrap">${esc(s.ip)}${s.serial ? `<br><span class="hint">SN ${esc(s.serial)}</span>` : ''}</td><td>${s.conns}</td><td>${s.msgs}<br><span class="hint">${s.bytes} بايت</span></td>
+      <td>${Object.keys(s.ports).map(p => `<span class="tag">${esc(p)}</span>`).join(' ')} ${Object.keys(s.kinds).map(k => `<span class="tag k">${esc(k)}</span>`).join(' ')}</td>
+      <td class="mono" style="white-space:nowrap">${esc(s.last.slice(11, 19))}</td></tr>`).join('') + '</tbody></table>' : '<div class="empty">كل عنوان يتصل يطلع هنا بملخص.</div>';
+  $('sources').querySelectorAll('tr[data-ip]').forEach(tr => tr.onclick = () => { $('lFilter').value = tr.dataset.ip; renderLog(); });
+}
+async function poll() {
+  try {
+    const j = await getJSON('/api/entries?since=' + LAST);
+    if (j.entries.length) {
+      ENTRIES = ENTRIES.concat(j.entries).slice(-3000);
+      LAST = j.entries[j.entries.length - 1].id;
+      renderLog();
+    }
+    renderSources(j.sources || []);
+  } catch (_) {}
+}
+async function state() {
+  try {
+    const s = await getJSON('/api/state');
+    RUNNING = s.running;
+    $('ver').textContent = s.version;
+    $('lStart').hidden = s.running; $('lStop').hidden = !s.running;
+    ['lPorts', 'lTCP', 'lUDP', 'lMode', 'lCustom', 'lBanner'].forEach(id => $(id).disabled = s.running);
+    $('liveDot').className = 'dot' + (s.running ? ' on' : '');
+    $('liveText').textContent = s.running ? `يستمع: ${s.okTCP} TCP${s.okUDP ? ' و ' + s.okUDP + ' UDP' : ''}${s.last ? ' — آخر شي ' + s.last : ''}` : 'المستمع مطفي';
+    if (s.running && s.failed && s.failed.length) msg($('lMsg'), 'ما انفتح: ' + s.failed.join('، '), 'err');
+    $('myIps').textContent = (s.ips || []).map(x => x.ip).join('   ') || '—';
+    fillNets(s.ips || []);
+  } catch (_) { $('liveText').textContent = 'البرنامج مسدود'; $('liveDot').className = 'dot'; }
+}
+setInterval(poll, 800); setInterval(state, 3000); poll(); state();
+
+// ---------- المهام (فحص واكتشاف) ----------
+function watchJob(id, bar, status, render, startBtn, cancelBtn) {
+  startBtn.hidden = true; cancelBtn.hidden = false;
+  cancelBtn.onclick = () => getJSON('/api/job?cancel=1&id=' + id);
+  const tick = async () => {
+    let j; try { j = await getJSON('/api/job?id=' + id); } catch (e) { status.textContent = e.message; return; }
+    j.results = j.results || [];
+    bar.style.width = (j.total ? Math.round(j.done * 100 / j.total) : 0) + '%';
+    render(j);
+    if (j.running) { status.textContent = `جارِ الفحص: ${j.done} من ${j.total}`; setTimeout(tick, 500); }
+    else { status.textContent = `خلص بـ ${j.took}: ${j.results.length} نتيجة${j.error ? ' (' + j.error + ')' : ''}`; startBtn.hidden = false; cancelBtn.hidden = true; }
+  };
+  tick();
+}
+document.querySelectorAll('[data-ports]').forEach(b => b.onclick = () => { $('sPorts').value = b.dataset.ports; });
+['sHost', 'sPorts', 'dNet'].forEach(id => { const v = store(id); if (v) $(id).value = v; });
+$('sStart').onclick = async () => {
+  store('sHost', $('sHost').value); store('sPorts', $('sPorts').value);
+  try {
+    const j = await post('/api/scan', { host: $('sHost').value, ports: $('sPorts').value, timeout: +$('sTimeout').value, banner: $('sBanner').checked });
+    watchJob(j.id, $('sBar'), $('sStatus'), renderScan, $('sStart'), $('sCancel'));
+  } catch (e) { $('sStatus').textContent = e.message; }
+};
+function renderScan(j) {
+  $('sResults').innerHTML = j.results.length ? `<h2>المنافذ المفتوحة على ${esc(j.target)}</h2><table><thead><tr><th>المنفذ</th><th>الخدمة</th><th>الترحيب / الرد</th><th>وقت الاتصال</th><th></th></tr></thead><tbody>` +
+    j.results.map(r => `<tr><td class="mono">${r.port}</td><td>${esc(r.service || '—')}</td><td class="mono">${esc(r.banner || '')}</td><td class="mono">${r.ms ? r.ms + ' ms' : '&lt;1 ms'}</td>
+      <td><button class="btn" data-send="${r.port}">أرسل</button></td></tr>`).join('') + '</tbody></table>'
+    : `<div class="empty">${j.running ? 'ينتظر...' : 'ما لگيت منافذ مفتوحة.'}</div>`;
+  $('sResults').querySelectorAll('[data-send]').forEach(b => b.onclick = () => { $('xHost').value = j.target; $('xPort').value = b.dataset.send; $('xProto').value = 'tcp'; protoSync(); document.querySelector('nav button[data-tab=send]').click(); });
+}
+
+// ---------- الاكتشاف ----------
+let NETS_DONE = false;
+function fillNets(ips) {
+  if (NETS_DONE || !ips.length) return;
+  NETS_DONE = true;
+  $('dNets').innerHTML = ips.map(x => `<button class="btn" data-net="${esc(x.net)}">${esc(x.net)}</button>`).join('');
+  $('dNets').querySelectorAll('[data-net]').forEach(b => b.onclick = () => { $('dNet').value = b.dataset.net; });
+  if (!$('dNet').value) $('dNet').value = ips[0].net;
+}
+$('dStart').onclick = async () => {
+  store('dNet', $('dNet').value);
+  try {
+    const j = await post('/api/discover', { net: $('dNet').value, timeout: +$('dTimeout').value });
+    watchJob(j.id, $('dBar'), $('dStatus'), renderDiscover, $('dStart'), $('dCancel'));
+  } catch (e) { $('dStatus').textContent = e.message; }
+};
+function renderDiscover(j) {
+  $('dResults').innerHTML = j.results.length ? `<h2>${j.results.length} جهاز بـ ${esc(j.target)}</h2><table><thead><tr><th>العنوان</th><th>الاسم</th><th>MAC</th><th>منافذ مفتوحة</th><th>الاستجابة</th></tr></thead><tbody>` +
+    j.results.map(r => `<tr class="click" data-host="${esc(r.host)}"><td class="mono">${esc(r.host)}</td><td>${esc(r.name || '')}${r.banner ? `<br><span class="hint">${esc(r.banner)}</span>` : ''}</td><td class="mono">${esc(r.mac || '')}</td>
+      <td class="mono">${(r.ports || []).join(', ')}</td><td class="mono">${r.ms ? r.ms + ' ms' : ''}</td></tr>`).join('') + '</tbody></table>'
+    : `<div class="empty">${j.running ? 'ينتظر...' : 'ما لگيت أجهزة.'}</div>`;
+  $('dResults').querySelectorAll('tr[data-host]').forEach(tr => tr.onclick = () => { $('sHost').value = tr.dataset.host; $('sPorts').value = ''; document.querySelector('nav button[data-tab=scan]').click(); });
+}
+
+// ---------- المرسل ----------
+function protoSync() {
+  const http = $('xProto').value === 'http';
+  $('xRaw').hidden = http; $('xRawBody').hidden = http; $('xHttp').hidden = !http; $('xHttpBody').hidden = !http;
+  if ($('xProto').value === 'tls' && (+$('xPort').value === 80 || !$('xPort').value)) $('xPort').value = 443;
+}
+$('xProto').onchange = protoSync;
+['xProto', 'xHost', 'xPort', 'xURL', 'xMethod', 'xHeaders', 'xPayload'].forEach(id => { const v = store(id); if (v != null && v !== '') $(id).value = v; });
+protoSync();
+$('xSend').onclick = async () => {
+  ['xProto', 'xHost', 'xPort', 'xURL', 'xMethod', 'xHeaders', 'xPayload'].forEach(id => store(id, $(id).value));
+  $('xSend').disabled = true; $('xResult').hidden = false; $('xResult').innerHTML = '<div class="hint">جارِ الإرسال...</div>';
+  try {
+    const r = await post('/api/send', { proto: $('xProto').value, host: $('xHost').value, port: +$('xPort').value, payload: $('xPayload').value, hex: $('xHex').checked,
+      wait: +$('xWait').value, method: $('xMethod').value, url: $('xURL').value, headers: $('xHeaders').value, body: $('xBody').value, insecure: $('xInsecure').checked });
+    let h = '';
+    if (r.error) h += `<div class="msg err">${esc(r.error)}</div>`;
+    if (r.steps && r.steps.length) h += `<h2>المراحل</h2><ol class="steps">${r.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>`;
+    if (r.status) h += `<h2 style="margin-top:14px">الحالة: <span class="mono">${esc(r.status)}</span></h2>`;
+    if (r.cert) {
+      const c = r.cert;
+      h += `<h2 style="margin-top:14px">الشهادة</h2><div class="kv"><b>موثوقة</b><span class="${c.trusted ? 'sev-ok' : 'sev-bad'}">${c.trusted ? 'نعم' : 'لا — ' + esc(c.trustErr)}</span>
+        <b>لمن</b><span class="mono">${esc(c.subject)}</span><b>الجهة المصدرة</b><span class="mono">${esc(c.issuer)}</span>
+        <b>الأسماء</b><span class="mono">${esc((c.names || []).join(', '))}</span><b>صالحة من</b><span class="mono">${esc(c.notBefore)}</span>
+        <b>تنتهي</b><span class="mono ${c.daysLeft < 15 ? 'sev-bad' : ''}">${esc(c.notAfter)} (${c.daysLeft} يوم)</span><b>الإصدار</b><span>${esc(c.version)}</span></div>`;
+    }
+    if (r.headers && Object.keys(r.headers).length) h += `<h2 style="margin-top:14px">رؤوس الرد</h2><table>${Object.entries(r.headers).sort().map(([k, v]) => `<tr><td class="mono" style="width:220px">${esc(k)}</td><td class="mono">${esc(v)}</td></tr>`).join('')}</table>`;
+    if (r.got || r.text) h += `<h2 style="margin-top:14px">الرد ${r.kind ? `<span class="tag k">${esc(r.kind)}</span>` : ''} <span class="hint">${r.got} بايت</span></h2><div class="e" style="border:0"><pre>${esc(r.text)}</pre>${r.hex ? `<details><summary>hex</summary><pre class="hex">${esc(r.hex)}</pre></details>` : ''}</div>`;
+    $('xResult').innerHTML = h || '<div class="hint">ما رجع شي.</div>';
+  } catch (e) { $('xResult').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+  finally { $('xSend').disabled = false; }
+};
+</script>
+</body>
+</html>

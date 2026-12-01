@@ -10,7 +10,7 @@
 		<string>en</string>
 	</array>
 	<key>CFBundleDisplayName</key>
-	<string>التقاط PUSH</string>
+	<string>أدوات الشبكة</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -45,7 +45,7 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>حتى يستقبل التطبيق اتصال جهاز البصمة على شبكة الواي فاي ويسجّله</string>
+	<string>حتى يستقبل التطبيق الاتصالات على الشبكة المحلية ويسجّلها، ويفحص الأجهزة والمنافذ</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
