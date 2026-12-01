@@ -1,0 +1,109 @@
+name: push-sniffer (iOS)
+
+# تطبيق آيفون: التقاط أي اتصال يوصل للآيفون (TCP و UDP) وتسجيله حرفياً
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["push-sniffer/**", ".github/workflows/push-sniffer.yml"]
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: write
+
+jobs:
+  sniff:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd push-sniffer && xcodegen generate
+
+      - name: Build IPA (unsigned, for sideloading)
+        run: |
+          xcodebuild -project push-sniffer/PushSniff.xcodeproj -scheme PushSniff -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet build
+          APP=build/device/Build/Products/Release-iphoneos/PushSniff.app
+          mkdir -p out/Payload && cp -R "$APP" out/Payload/
+          (cd out && zip -qry PushSniff.ipa Payload && rm -rf Payload)
+          ls -la out/PushSniff.ipa
+          plutil -p "$APP/Info.plist"
+
+      - name: Build for simulator
+        run: |
+          xcodebuild -project push-sniffer/PushSniff.xcodeproj -scheme PushSniff -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO -quiet build
+
+      - name: Test on iPhone simulator (send PUSH requests, check the log)
+        run: |
+          set -x
+          mkdir -p out/test
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          for rt in sorted(d, reverse=True):
+              if 'iOS' not in rt: continue
+              for x in d[rt]:
+                  if x['name'].startswith('iPhone'):
+                      print(x['udid']); sys.exit()
+          ")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" build/sim/Build/Products/Debug-iphonesimulator/PushSniff.app
+          xcrun simctl launch "$UDID" com.baghdadhost.pushsniff -autostart 18081,18090-18092 -udp
+          sleep 6
+          B=http://127.0.0.1:18081
+          curl -sS -m 10 "$B/iclock/cdata?SN=TEST123&options=all&pushver=2.2.14&language=69" | tee out/test/handshake.txt
+          curl -sS -m 10 -X POST --data-binary $'1\t2026-12-01 14:00:00\t0\t1\t0\t0\n2\t2026-12-01 14:01:00\t0\t1\n' "$B/iclock/cdata?SN=TEST123&table=ATTLOG&Stamp=999" | tee out/test/attlog.txt
+          curl -sS -m 10 -H "Transfer-Encoding: chunked" -X POST --data-binary @<(printf 'USER PIN=1\tName=x\n') "$B/iclock/cdata?SN=TEST123&table=OPERLOG" | tee out/test/operlog.txt
+          curl -sS -m 10 "$B/iclock/getrequest?SN=TEST123" | tee out/test/getrequest.txt
+          printf '\x50\x50\x82\x7d\x08\x00\x00\x00\xe8\x03' | nc -w 2 127.0.0.1 18081 || true
+          curl -sS -m 5 "http://127.0.0.1:18091/hello-second-port" || true
+          printf 'udp-hello-from-device' | nc -u -w 1 127.0.0.1 18092 || true
+          nc -z -w 2 127.0.0.1 18090 || true
+          sleep 3
+          xcrun simctl io "$UDID" screenshot out/test/screen.png
+          DATA=$(xcrun simctl get_app_container "$UDID" com.baghdadhost.pushsniff data)
+          ls -la "$DATA/Documents"
+          cp "$DATA"/Documents/push-log-*.txt out/test/ || true
+          LOG=$(ls out/test/push-log-*.txt | head -1)
+          cat "$LOG"
+          fail=0
+          grep -q "GET OPTION FROM: TEST123" out/test/handshake.txt || { echo "FAIL handshake"; fail=1; }
+          grep -q "OK: 2" out/test/attlog.txt || { echo "FAIL attlog reply"; fail=1; }
+          grep -q "OK: 1" out/test/operlog.txt || { echo "FAIL operlog reply"; fail=1; }
+          grep -q "2026-12-01 14:01:00" "$LOG" || { echo "FAIL attlog body logged"; fail=1; }
+          grep -q "USER PIN=1" "$LOG" || { echo "FAIL chunked body logged"; fail=1; }
+          grep -q 'PP\\x82}' "$LOG" || { echo "FAIL raw bytes logged"; fail=1; }
+          grep -q "pushver=2.2.14" "$LOG" || { echo "FAIL query logged"; fail=1; }
+          grep -q "hello-second-port" "$LOG" || { echo "FAIL second tcp port"; fail=1; }
+          grep -q "udp-hello-from-device" "$LOG" || { echo "FAIL udp"; fail=1; }
+          grep -q "TCP 18090" "$LOG" || { echo "FAIL empty connection"; fail=1; }
+          grep -q "5050827d" "$LOG" || grep -q "50 50 82 7d" "$LOG" || { echo "FAIL hex dump"; fail=1; }
+          [ $fail = 0 ] && echo "ALL PASSED" | tee out/test/result.txt || { echo "FAILED" | tee out/test/result.txt; exit 1; }
+
+      - name: Publish IPA and test results to the ci-push-sniffer branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          [ -d out ] || exit 0
+          cd out
+          git init -q -b ci-push-sniffer
+          git add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "Sniffer build ${GITHUB_SHA::7} (run ${GITHUB_RUN_ID})"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-push-sniffer
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: PushSniff-iOS
+          path: out/
