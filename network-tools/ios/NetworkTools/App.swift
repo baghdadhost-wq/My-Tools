@@ -32,7 +32,10 @@ struct NetworkToolsApp: App {
                 if let i = args.firstIndex(of: "-autoproxy"), i + 2 < args.count, let m = ProxyMode(rawValue: args[i + 1]), let port = UInt16(args[i + 2]) {
                     let target = i + 3 < args.count && !args[i + 3].hasPrefix("-") ? args[i + 3] : ""
                     _ = proxy.start(mode: m, port: port, target: target, insecure: false)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 14) {
+                    var ticks = 0
+                    Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { t in // يكتب الحالة كل ثانيتين (للاختبار)
+                        ticks += 1
+                        if ticks > 90 { t.invalidate() }
                         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                         let text = proxy.flows.map { "flow \($0.kind) \($0.method) \($0.url.isEmpty ? $0.host : $0.url) status=\($0.status) req=\($0.reqSize) res=\($0.resSize) done=\($0.done) proto=\($0.proto) err=\($0.error) body=\($0.reqBody.prefix(60)) resbody=\($0.resBody.prefix(60))" }.joined(separator: "\n") + "\n"
                         try? text.write(to: docs.appendingPathComponent("proxy-flows.txt"), atomically: true, encoding: .utf8)
