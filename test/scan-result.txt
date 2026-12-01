@@ -1,0 +1,3 @@
+open 18081 HTTP Server: NetTools
+open 18090 HTTP Server: NetTools
+status: خلص: 2 منفذ مفتوح

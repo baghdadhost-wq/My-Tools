@@ -1,0 +1,219 @@
+2026-12-01 18:03:54.839  [note]  بدأ الاستماع على 4 منفذ TCP UDP — الرد: ذكي: يقلد خادم بسيط. عناوين الآيفون: 192.168.64.16 (en0)
+2026-12-01 18:03:54.844  [connect] TCP 18081 from 127.0.0.1:49347 #1  مصدر جديد: اتصل أول مرة
+2026-12-01 18:03:54.845  [connect] TCP 18090 from 127.0.0.1:49348 #2  اتصال
+2026-12-01 18:03:55.748  [data] TCP 18081 from 127.0.0.1:49347 #1  {HTTP}  HEAD / HTTP/1.0
+Host: 127.0.0.1
+
+  (Host: 127.0.0.1)  (36 bytes)
+----- text -----
+HEAD / HTTP/1.0
+Host: 127.0.0.1
+
+
+----- end -----
+2026-12-01 18:03:55.748  [reply] TCP 18081 from 127.0.0.1:49347 #1  رد ذكي: يقلد خادم بسيط  (99 bytes)
+----- text -----
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+Content-Length: 2
+Server: NetTools
+
+OK
+----- end -----
+2026-12-01 18:03:55.772  [close] TCP 18081 from 127.0.0.1:49347 #1  انسد بعد 909 ms، وصل 36 بايت
+2026-12-01 18:03:55.796  [data] TCP 18090 from 127.0.0.1:49348 #2  {HTTP}  HEAD / HTTP/1.0
+Host: 127.0.0.1
+
+  (Host: 127.0.0.1)  (36 bytes)
+----- text -----
+HEAD / HTTP/1.0
+Host: 127.0.0.1
+
+
+----- end -----
+2026-12-01 18:03:55.796  [reply] TCP 18090 from 127.0.0.1:49348 #2  رد ذكي: يقلد خادم بسيط  (99 bytes)
+----- text -----
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+Content-Length: 2
+Server: NetTools
+
+OK
+----- end -----
+2026-12-01 18:03:55.796  [close] TCP 18090 from 127.0.0.1:49348 #2  انسد بعد 930 ms، وصل 36 بايت
+2026-12-01 18:04:00.696  [connect] TCP 18081 from 127.0.0.1:49352 #3  اتصال
+2026-12-01 18:04:00.740  [data] TCP 18081 from 127.0.0.1:49352 #3  {HTTP}  GET /iclock/cdata?SN=TEST123&options=all&pushver=2.2.14&language=69 HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+
+  (Host: 127.0.0.1:18081)  (140 bytes)
+----- text -----
+GET /iclock/cdata?SN=TEST123&options=all&pushver=2.2.14&language=69 HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+
+
+----- end -----
+2026-12-01 18:04:00.741  [reply] TCP 18081 from 127.0.0.1:49352 #3  رد ذكي: يقلد خادم بسيط  (99 bytes)
+----- text -----
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+Content-Length: 2
+Server: NetTools
+
+OK
+----- end -----
+2026-12-01 18:04:00.741  [close] TCP 18081 from 127.0.0.1:49352 #3  انسد بعد 1 ms، وصل 140 بايت
+2026-12-01 18:04:00.760  [connect] TCP 18081 from 127.0.0.1:49353 #4  اتصال
+2026-12-01 18:04:00.760  [data] TCP 18081 from 127.0.0.1:49353 #4  {HTTP}  POST /iclock/cdata?SN=TEST123&table=ATTLOG&Stamp=999 HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+Content-Length: 56
+Content-Type: applicat…  (Host: 127.0.0.1:18081)  (250 bytes)
+----- text -----
+POST /iclock/cdata?SN=TEST123&table=ATTLOG&Stamp=999 HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+Content-Length: 56
+Content-Type: application/x-www-form-urlencoded
+
+1	2026-12-01 14:00:00	0	1	0	0
+2	2026-12-01 14:01:00	0	1
+
+----- end -----
+2026-12-01 18:04:00.760  [reply] TCP 18081 from 127.0.0.1:49353 #4  رد ذكي: يقلد خادم بسيط  (99 bytes)
+----- text -----
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+Content-Length: 2
+Server: NetTools
+
+OK
+----- end -----
+2026-12-01 18:04:00.760  [close] TCP 18081 from 127.0.0.1:49353 #4  انسد بعد 1 ms، وصل 250 بايت
+2026-12-01 18:04:00.807  [connect] TCP 18081 from 127.0.0.1:49354 #5  اتصال
+2026-12-01 18:04:00.875  [data] TCP 18081 from 127.0.0.1:49354 #5  {HTTP}  POST /iclock/cdata?SN=TEST123&table=OPERLOG HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+Transfer-Encoding: chunked
+Content-Type: applicati…  (Host: 127.0.0.1:18081)  (211 bytes)
+----- text -----
+POST /iclock/cdata?SN=TEST123&table=OPERLOG HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+Transfer-Encoding: chunked
+Content-Type: application/x-www-form-urlencoded
+
+USER PIN=1	Name=x
+
+----- end -----
+2026-12-01 18:04:00.875  [reply] TCP 18081 from 127.0.0.1:49354 #5  رد ذكي: يقلد خادم بسيط  (99 bytes)
+----- text -----
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+Content-Length: 2
+Server: NetTools
+
+OK
+----- end -----
+2026-12-01 18:04:00.939  [close] TCP 18081 from 127.0.0.1:49354 #5  انسد بعد 132 ms، وصل 222 بايت
+2026-12-01 18:04:01.326  [connect] TCP 18081 from 127.0.0.1:49355 #6  اتصال
+2026-12-01 18:04:01.367  [data] TCP 18081 from 127.0.0.1:49355 #6  {HTTP}  GET /iclock/getrequest?SN=TEST123 HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+
+  (Host: 127.0.0.1:18081)  (106 bytes)
+----- text -----
+GET /iclock/getrequest?SN=TEST123 HTTP/1.1
+Host: 127.0.0.1:18081
+User-Agent: curl/8.7.1
+Accept: */*
+
+
+----- end -----
+2026-12-01 18:04:01.367  [reply] TCP 18081 from 127.0.0.1:49355 #6  رد ذكي: يقلد خادم بسيط  (99 bytes)
+----- text -----
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+Content-Length: 2
+Server: NetTools
+
+OK
+----- end -----
+2026-12-01 18:04:01.367  [close] TCP 18081 from 127.0.0.1:49355 #6  انسد بعد 1 ms، وصل 106 بايت
+2026-12-01 18:04:01.393  [connect] TCP 18081 from 127.0.0.1:49356 #7  اتصال
+2026-12-01 18:04:01.447  [data] TCP 18081 from 127.0.0.1:49356 #7  {ZKTeco}  بروتوكول أجهزة البصمة الثنائي (TCP)  (10 bytes)
+----- text -----
+PP\x82}\x08\x00\x00\x00\xe8\x03
+----- hex -----
+0000  50 50 82 7d 08 00 00 00 e8 03                     PP.}......
+----- end -----
+2026-12-01 18:04:01.447  [close] TCP 18081 from 127.0.0.1:49356 #7  انسد بعد 1 ms، وصل 10 بايت
+2026-12-01 18:04:01.479  [connect] TCP 18091 from 127.0.0.1:49358 #8  اتصال
+2026-12-01 18:04:01.547  [data] TCP 18091 from 127.0.0.1:49358 #8  {HTTP}  GET /hello-second-port HTTP/1.1
+Host: 127.0.0.1:18091
+User-Agent: curl/8.7.1
+Accept: */*
+
+  (Host: 127.0.0.1:18091)  (95 bytes)
+----- text -----
+GET /hello-second-port HTTP/1.1
+Host: 127.0.0.1:18091
+User-Agent: curl/8.7.1
+Accept: */*
+
+
+----- end -----
+2026-12-01 18:04:01.548  [reply] TCP 18091 from 127.0.0.1:49358 #8  رد ذكي: يقلد خادم بسيط  (99 bytes)
+----- text -----
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+Content-Length: 2
+Server: NetTools
+
+OK
+----- end -----
+2026-12-01 18:04:01.548  [close] TCP 18091 from 127.0.0.1:49358 #8  انسد بعد 1 ms، وصل 95 بايت
+2026-12-01 18:04:01.568  [udp] UDP 18092 from 127.0.0.1:57377  {Text}  udp-hello-from-device  (21 bytes)
+----- text -----
+udp-hello-from-device
+----- end -----
+2026-12-01 18:04:02.584  [connect] TCP 18090 from 127.0.0.1:49360 #9  اتصال
+2026-12-01 18:04:02.598  [close] TCP 18090 from 127.0.0.1:49360 #9  انفتح الاتصال وانسد بدون ما يرسل شي (بعد 10 ms)
+2026-12-01 18:04:02.677  [connect] TCP 18081 from 127.0.0.1:49362 #10  اتصال
+2026-12-01 18:04:02.724  [data] TCP 18081 from 127.0.0.1:49362 #10  {HTTP}  POST /via-proxy?x=1 HTTP/1.1
+Host: 127.0.0.1:18081
+Content-Type: application/x-www-form-urlencoded
+Connection: keep-alive
+Accept: */*
+User-Agent: curl/8.7.1
+Con…  (Host: 127.0.0.1:18081)  (262 bytes)
+----- text -----
+POST /via-proxy?x=1 HTTP/1.1
+Host: 127.0.0.1:18081
+Content-Type: application/x-www-form-urlencoded
+Connection: keep-alive
+Accept: */*
+User-Agent: curl/8.7.1
+Content-Length: 12
+Accept-Language: en-US,en;q=0.9
+Accept-Encoding: gzip, deflate
+
+proxied-body
+----- end -----
+2026-12-01 18:04:02.724  [reply] TCP 18081 from 127.0.0.1:49362 #10  رد ذكي: يقلد خادم بسيط  (99 bytes)
+----- text -----
+HTTP/1.1 200 OK
+Content-Type: text/plain; charset=utf-8
+Content-Length: 2
+Server: NetTools
+
+OK
+----- end -----
