@@ -182,9 +182,12 @@ pre{background:#0c0e12;border:1px solid var(--line);border-radius:6px;padding:8p
 const TOKEN = "__TOKEN__";
 const INITIAL = "__INITIAL__";
 const PREF_KEY = "apibrowser_prefs";
-const DEFAULT_PREFS = {ckcat: "", ckstate: "", ckattr: "", hideTracking: false, group: false, mark: "", stTokens: false};
+const DEFAULT_PREFS = {ckcat: "", ckstate: "", ckattrs: [], cksame: "", hideTracking: false, group: false, mark: "", stTokens: false};
 let PREFS = Object.assign({}, DEFAULT_PREFS);
 try { Object.assign(PREFS, JSON.parse(localStorage.getItem(PREF_KEY) || "{}")); } catch (e) {}
+// الإصدار السابق كان يحفظ خاصية واحدة (ckattr)
+if (PREFS.ckattr) { PREFS.ckattrs = [PREFS.ckattr]; delete PREFS.ckattr; }
+if (!Array.isArray(PREFS.ckattrs)) PREFS.ckattrs = [];
 const S = {files: [], cur: null, sel: -1, dirty: false, tab: "req",
   filter: {q: "", m: "", h: "", s: ""}, ck: {q: "", site: ""}, st: {q: ""}, ws: {sel: 0, q: ""},
   view: "text", replay: null, replayOpts: {follow: false, verify: true}, cmp: null};
@@ -651,7 +654,16 @@ function toCurl(r) {
 
 /* ---------------- cookies ---------------- */
 const CATS = {login: "دخول", maybe_login: "ربما دخول", csrf: "حماية CSRF", other: "أخرى", preference: "تفضيلات", tracking: "تتبع وإعلانات"};
-const ATTRS = {httpOnly: "HttpOnly", secure: "Secure", jwt: "فيه JWT", sent: "أُرسل مع API", login_set: "انضبط من تسجيل الدخول", new: "بدون اسم/جديد"};
+// كل خاصية لها عكسها (مثلاً: بدون HttpOnly) — المختار يجب أن يتحقق كله معاً
+const ATTRS = {
+  httpOnly: ["HttpOnly", k => !!k.httpOnly], no_httpOnly: ["بدون HttpOnly", k => !k.httpOnly],
+  secure: ["Secure", k => !!k.secure], no_secure: ["بدون Secure", k => !k.secure],
+  jwt: ["فيه JWT", k => !!k.jwt],
+  sent: ["أُرسل مع API", k => !!k.sent_count], not_sent: ["لم يُرسل", k => !k.sent_count],
+  login_set: ["انضبط من تسجيل الدخول", k => !!(k.set_by && k.set_by.login_request)],
+  new: ["بدون اسم/جديد", k => !k.name],
+};
+const SAMESITE = [["", "SameSite: الكل"], ["Strict", "Strict"], ["Lax", "Lax"], ["None", "None"], ["unset", "غير محدد"]];
 function ckMatch(site, k) {
   const q = S.ck.q.toLowerCase();
   if (S.ck.site && site !== S.ck.site) return false;
@@ -662,13 +674,11 @@ function ckMatch(site, k) {
   if (PREFS.ckstate === "expired" && !k.expired) return false;
   if (PREFS.ckstate === "session" && !sess) return false;
   if (PREFS.ckstate === "persistent" && sess) return false;
-  const a = PREFS.ckattr;
-  if (a === "httpOnly" && !k.httpOnly) return false;
-  if (a === "secure" && !k.secure) return false;
-  if (a === "jwt" && !k.jwt) return false;
-  if (a === "sent" && !k.sent_count) return false;
-  if (a === "login_set" && !(k.set_by && k.set_by.login_request)) return false;
-  if (a === "new" && k.name) return false;
+  for (const a of PREFS.ckattrs) if (ATTRS[a] && !ATTRS[a][1](k)) return false;
+  if (PREFS.cksame) {
+    const ss = (k.sameSite || "").toLowerCase();
+    if (PREFS.cksame === "unset" ? ss : ss !== PREFS.cksame.toLowerCase()) return false;
+  }
   if (q && !(site + " " + k.name + " " + k.value + " " + k.domain).toLowerCase().includes(q)) return false;
   return true;
 }
@@ -676,8 +686,13 @@ function renderCookies() {
   const v = $("#v-ck"), c = S.cur;
   if (!c) return;
   const an = c.cookies, sm = an.summary, ro = c.recording ? "disabled" : "";
-  const catN = {}; let shown = 0, total = 0;
-  Object.values(an.sites).forEach(s => s.cookies.forEach(k => { catN[k.category] = (catN[k.category] || 0) + 1; total++; }));
+  const catN = {}, attrN = {}, sameN = {}; let shown = 0, total = 0;
+  Object.values(an.sites).forEach(s => s.cookies.forEach(k => {
+    catN[k.category] = (catN[k.category] || 0) + 1; total++;
+    for (const [a, [, fn]] of Object.entries(ATTRS)) if (fn(k)) attrN[a] = (attrN[a] || 0) + 1;
+    const ss = k.sameSite ? k.sameSite.charAt(0).toUpperCase() + k.sameSite.slice(1).toLowerCase() : "unset";
+    sameN[ss] = (sameN[ss] || 0) + 1;
+  }));
   const sites = Object.keys(an.sites);
   let html = `
     <div class="chips">
@@ -687,12 +702,16 @@ function renderCookies() {
         `<option value="${k}" ${PREFS.ckcat===k?"selected":""}>${l} (${catN[k] || 0})</option>`).join("")}</select>
       <select id="ckstate">${[["", "كل الحالات"], ["valid", "صالحة"], ["expired", "منتهية"], ["session", "جلسة فقط"], ["persistent", "دائمة"]]
         .map(([k, l]) => `<option value="${k}" ${PREFS.ckstate===k?"selected":""}>${l}</option>`).join("")}</select>
-      <select id="ckattr"><option value="">كل الخصائص</option>${Object.entries(ATTRS).map(([k, l]) => `<option value="${k}" ${PREFS.ckattr===k?"selected":""}>${l}</option>`).join("")}</select>
+      <select id="cksame">${SAMESITE.map(([k, l]) => `<option value="${k}" ${PREFS.cksame===k?"selected":""}>${l}${k ? " (" + (sameN[k] || 0) + ")" : ""}</option>`).join("")}</select>
       <label class="cb"><input type="checkbox" id="ckhide" ${PREFS.hideTracking ? "checked" : ""}> أخفِ التتبع</label>
-      <button class="sm" id="ckSavePref" title="يتذكر الفلاتر (النوع، الحالة، الخصائص، إخفاء التتبع) لكل مرة">📌 احفظ كافتراضي</button>
+      <button class="sm" id="ckSavePref" title="يتذكر الفلاتر (النوع، الحالة، الخصائص، SameSite، إخفاء التتبع) لكل مرة">📌 احفظ كافتراضي</button>
       <button class="sm" id="ckReset">↺ مسح الفلاتر</button>
       <span style="flex:1"></span>
       <button class="sm dan" id="ckBulk" ${ro}>حذف المعروض</button>
+    </div>
+    <div class="chips" id="ckattrs"><span class="mut" style="font-size:12.5px">الخصائص (كلها معاً):</span>
+      ${Object.entries(ATTRS).map(([k, [l]]) => `<label class="cb chip" style="padding:2px 10px;${PREFS.ckattrs.includes(k) ? "border-color:var(--acc);color:var(--text)" : ""}">
+        <input type="checkbox" value="${k}" ${PREFS.ckattrs.includes(k) ? "checked" : ""}> ${esc(l)} <span class="mut">(${attrN[k] || 0})</span></label>`).join("")}
     </div>`;
   if (sm.login_requests && sm.login_requests.length)
     html += `<details class="x"><summary>🔑 طلبات تسجيل دخول مكتشفة (${sm.login_requests.length})</summary><pre>${esc(sm.login_requests.join("\n"))}</pre></details>`;
@@ -720,10 +739,16 @@ function renderCookies() {
   $("#cksite").onchange = e => { S.ck.site = e.target.value; rer(); };
   $("#ckcat").onchange = e => { PREFS.ckcat = e.target.value; rer(); };
   $("#ckstate").onchange = e => { PREFS.ckstate = e.target.value; rer(); };
-  $("#ckattr").onchange = e => { PREFS.ckattr = e.target.value; rer(); };
+  $("#cksame").onchange = e => { PREFS.cksame = e.target.value; rer(); };
+  $$("#ckattrs input").forEach(cb => cb.onchange = () => {
+    const a = cb.value, opp = a.startsWith("no_") ? a.slice(3) : a === "sent" ? "not_sent" : a === "not_sent" ? "sent" : "no_" + a;
+    PREFS.ckattrs = PREFS.ckattrs.filter(x => x !== a && (!cb.checked || x !== opp));  // اختيار خاصية يلغي عكسها
+    if (cb.checked) PREFS.ckattrs.push(a);
+    rer();
+  });
   $("#ckhide").onchange = e => { PREFS.hideTracking = e.target.checked; rer(); };
   $("#ckSavePref").onclick = () => { savePrefs(); toast("تم حفظ الفلاتر — تنطبق كل ما تفتح اللوحة"); };
-  $("#ckReset").onclick = () => { Object.assign(PREFS, {ckcat: "", ckstate: "", ckattr: "", hideTracking: false}); S.ck = {q: "", site: ""}; rer(); };
+  $("#ckReset").onclick = () => { Object.assign(PREFS, {ckcat: "", ckstate: "", ckattrs: [], cksame: "", hideTracking: false}); S.ck = {q: "", site: ""}; rer(); };
   $("#ckBulk").onclick = () => {
     if (!shown || !confirm(`حذف ${shown} كوكي معروض؟ (لا يُحفظ حتى تضغط حفظ)`)) return;
     for (const [site, s] of Object.entries(an.sites)) { s.cookies = s.cookies.filter(k => !ckMatch(site, k)); s.count = s.cookies.length; }
