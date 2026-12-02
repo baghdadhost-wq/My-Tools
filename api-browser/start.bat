@@ -17,5 +17,6 @@ if errorlevel 1 (
   python -m playwright install chromium
 )
 
-python api_browser.py %*
+rem لوحة التحكم: تفتح بالمتصفح الافتراضي، ومنها تبدأ التصفح وتفتح وتعدل الجلسات
+python panel.py
 pause

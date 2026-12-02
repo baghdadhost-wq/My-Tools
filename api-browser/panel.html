@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة API Browser</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--panel2:#1e222b;--line:#2a2f3a;--text:#e6e8ec;--mut:#9aa1ad;
+--acc:#4f8cff;--ok:#2fbf71;--warn:#f0a733;--bad:#ef5350;--pur:#a77bff;--r:8px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "Segoe UI",Tahoma,sans-serif;height:100vh;display:flex;flex-direction:column}
+button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.dan{color:var(--bad)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{font:inherit;color:var(--text);background:#0c0e12;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+textarea{width:100%;font-family:Consolas,monospace;font-size:12.5px;direction:ltr;text-align:left;resize:vertical}
+.ltr{direction:ltr;text-align:left;unicode-bidi:plaintext}
+.mono{font-family:Consolas,monospace;font-size:12.5px}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:16px;margin:0 0 0 auto}
+.pill{font-size:12px;padding:2px 9px;border-radius:20px;background:var(--panel2);color:var(--mut)}
+.pill.live{background:#3a1d1d;color:#ff8a80}
+.wrap{flex:1;display:flex;min-height:0}
+aside{width:270px;border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+aside .tools{padding:10px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+#sessions{overflow:auto;flex:1}
+.sess{padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+.sess:hover{background:var(--panel2)}
+.sess.on{background:#1b2740;border-right:3px solid var(--acc)}
+.sess b{display:block;font-size:13px}
+.sess small{color:var(--mut);display:block}
+main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+.top{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.top .name{font-weight:600}
+.dirty{color:var(--warn);font-size:12px}
+.tabs{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.tab{padding:9px 14px;cursor:pointer;color:var(--mut);border-bottom:2px solid transparent}
+.tab.on{color:var(--text);border-color:var(--acc)}
+.view{flex:1;min-height:0;display:none}
+.view.on{display:flex}
+.empty{margin:auto;color:var(--mut);text-align:center}
+/* requests */
+#v-req{flex-direction:row}
+.list{width:46%;min-width:320px;display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.filters{display:flex;gap:6px;padding:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.filters input{flex:1;min-width:120px}
+#rows{overflow:auto;flex:1}
+.row{display:grid;grid-template-columns:52px 42px 1fr;gap:8px;padding:6px 10px;border-bottom:1px solid #20242d;cursor:pointer;align-items:center}
+.row:hover{background:var(--panel2)}
+.row.on{background:#1b2740}
+.m{font-weight:700;font-size:11.5px}
+.m.GET{color:var(--ok)}.m.POST{color:var(--warn)}.m.PUT,.m.PATCH{color:var(--acc)}.m.DELETE{color:var(--bad)}
+.st{font-size:12px}.st.s2{color:var(--ok)}.st.s3{color:var(--acc)}.st.s4,.st.s5,.st.s0{color:var(--bad)}
+.u{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:left;font-size:12.5px}
+.u small{color:var(--mut)}
+.detail{flex:1;overflow:auto;padding:14px 16px}
+.detail h3{margin:16px 0 6px;font-size:13px;color:var(--mut)}
+.grid2{display:grid;grid-template-columns:110px 1fr;gap:8px}
+.bar{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+/* cookies */
+#v-ck{flex-direction:column;overflow:auto;padding:12px 16px;gap:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:3px 12px;font-size:12.5px}
+.site{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.site>.h{display:flex;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.site>.h b{font-size:14px;direction:ltr}
+.ck{display:grid;grid-template-columns:96px 170px 1fr 220px 70px;gap:8px;padding:7px 12px;border-bottom:1px solid #20242d;align-items:start}
+.ck:last-child{border-bottom:0}
+.ck input{width:100%}
+.cat{font-size:11.5px;padding:2px 8px;border-radius:12px;text-align:center;white-space:nowrap}
+.cat.login{background:#173a28;color:#6ee7a5}.cat.maybe_login{background:#3a3217;color:#f5cf6b}
+.cat.csrf{background:#1d2a45;color:#8fb4ff}.cat.tracking{background:#2b2b2b;color:#9a9a9a}
+.cat.preference{background:#2a2140;color:#c4a7ff}.cat.other{background:#22262e;color:#b9c0cc}
+.flags{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.flag{font-size:10.5px;padding:0 6px;border-radius:4px;background:#252a34;color:var(--mut)}
+.flag.exp{background:#3a1d1d;color:#ff8a80}
+details{font-size:12.5px;color:var(--mut);margin-top:4px}
+details summary{cursor:pointer}
+details pre{background:#0c0e12;border:1px solid var(--line);border-radius:6px;padding:8px;color:var(--text);overflow:auto;max-height:260px;direction:ltr;text-align:left}
+.reasons{margin:4px 0 0;padding-inline-start:18px}
+/* settings */
+#v-set{overflow:auto;padding:16px}
+.form{max-width:680px;display:grid;grid-template-columns:200px 1fr;gap:12px 16px;align-items:start}
+.form label{color:var(--mut);padding-top:5px}
+.form small{grid-column:2;color:var(--mut);margin-top:-8px}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#222838;border:1px solid var(--line);padding:9px 18px;border-radius:8px;display:none;z-index:9}
+#toast.bad{border-color:var(--bad)}
+@media(max-width:1000px){aside{width:210px}.ck{grid-template-columns:1fr 1fr}.list{width:50%;min-width:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧭 لوحة API Browser</h1>
+  <span id="bstate" class="pill">المتصفح متوقف</span>
+  <button class="pri" id="btnLaunch">▶ ابدأ التصفح</button>
+  <button id="btnFolder">📂 مجلد السجلات</button>
+</header>
+<div class="wrap">
+  <aside>
+    <div class="tools">
+      <button id="btnOpen">📄 فتح ملف…</button>
+      <button id="btnRefresh">⟳ تحديث</button>
+      <input type="file" id="file" accept=".jsonl,.har,.json" hidden>
+    </div>
+    <div id="sessions"></div>
+  </aside>
+  <main>
+    <div class="top" id="top"><span class="empty" style="margin:0">اختر جلسة من القائمة أو افتح ملفاً</span></div>
+    <div class="tabs">
+      <div class="tab on" data-v="req">الطلبات</div>
+      <div class="tab" data-v="ck">الكوكيز</div>
+      <div class="tab" data-v="set">الإعدادات</div>
+    </div>
+    <section class="view on" id="v-req"><div class="empty">لا توجد جلسة مفتوحة</div></section>
+    <section class="view" id="v-ck"><div class="empty">لا توجد جلسة مفتوحة</div></section>
+    <section class="view" id="v-set"></section>
+  </main>
+</div>
+<div id="toast"></div>
+
+<script>
+const TOKEN = "__TOKEN__";
+const S = {sessions: [], cur: null, sel: -1, dirty: false, filter: {q: "", m: "", h: "", s: ""}, ckq: "", ckcat: "", tab: "req"};
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+async function api(method, path, body) {
+  const r = await fetch(path, {method, headers: {"X-Token": TOKEN, "Content-Type": "application/json"},
+                               body: body === undefined ? undefined : JSON.stringify(body)});
+  const j = await r.json().catch(() => ({error: "رد غير صالح"}));
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+function toast(msg, bad) {
+  const t = $("#toast"); t.textContent = msg; t.className = bad ? "bad" : ""; t.style.display = "block";
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = "none", 3200);
+}
+function fmtSize(n) { return n > 1048576 ? (n/1048576).toFixed(1)+" MB" : n > 1024 ? Math.round(n/1024)+" KB" : n+" B"; }
+function setDirty(v) { S.dirty = v; renderTop(); }
+function copy(text) { navigator.clipboard.writeText(text).then(() => toast("تم النسخ")); }
+
+/* ---------------- sessions ---------------- */
+async function loadSessions() {
+  try {
+    const j = await api("GET", "/api/sessions");
+    S.sessions = j.sessions;
+    $("#bstate").textContent = j.browser_running ? "● المتصفح يعمل" : "المتصفح متوقف";
+    $("#bstate").className = "pill" + (j.browser_running ? " live" : "");
+    $("#btnLaunch").disabled = j.browser_running;
+    renderSessions();
+  } catch (e) { toast(e.message, true); }
+}
+function renderSessions() {
+  const el = $("#sessions");
+  if (!S.sessions.length) { el.innerHTML = '<div class="empty" style="padding:20px">لا توجد جلسات بعد.<br>اضغط «ابدأ التصفح».</div>'; return; }
+  el.innerHTML = S.sessions.map(s => `
+    <div class="sess ${S.cur && S.cur.id === s.id ? "on" : ""}" data-id="${esc(s.id)}">
+      <b>${s.recording ? "🔴 " : ""}${s.id.startsWith("imported_") ? "📥 مستورد · " : ""}${esc(s.modified)}</b>
+      <small>${s.count} طلب · ${fmtSize(s.size)}${s.cookies ? " · 🍪 " + s.cookies.cookies + (s.cookies.login ? " (" + s.cookies.login + " دخول)" : "") : ""}</small>
+      <small class="ltr">${esc(s.hosts.join(" · ") || s.id)}</small>
+    </div>`).join("");
+  el.querySelectorAll(".sess").forEach(d => d.onclick = () => openSession(d.dataset.id));
+}
+async function openSession(id, keepSel) {
+  if (S.dirty && !confirm("في تعديلات غير محفوظة. تتجاهلها؟")) return;
+  try {
+    S.cur = await api("GET", "/api/session?id=" + encodeURIComponent(id));
+    if (!keepSel) S.sel = -1;
+    S.dirty = false;
+    renderAll();
+  } catch (e) { toast(e.message, true); }
+}
+function renderAll() { renderSessions(); renderTop(); renderRequests(); renderCookies(); }
+
+function renderTop() {
+  const c = S.cur, el = $("#top");
+  if (!c) return;
+  const sm = c.cookies.summary;
+  el.innerHTML = `
+    <span class="name ltr">${esc(c.id)}</span>
+    ${c.recording ? '<span class="pill live">🔴 قيد التسجيل — للقراءة فقط</span>' : ""}
+    <span class="chip">${c.records.length} طلب</span>
+    <span class="chip">🍪 ${sm.cookies} كوكي · ${sm.login} دخول · ${sm.sites} موقع</span>
+    ${S.dirty ? '<span class="dirty">● تعديلات غير محفوظة</span>' : ""}
+    <span style="flex:1"></span>
+    <button class="pri" id="btnSave" ${!S.dirty || c.recording ? "disabled" : ""}>💾 حفظ وتحديث الملفات</button>
+    <button class="dan" id="btnDel" ${c.recording ? "disabled" : ""}>🗑 حذف الجلسة</button>`;
+  $("#btnSave").onclick = save;
+  $("#btnDel").onclick = delSession;
+}
+async function save() {
+  const raw = [];
+  for (const s of Object.values(S.cur.cookies.sites))
+    for (const c of s.cookies) if (c.name) raw.push({name: c.name, value: c.value, domain: c.domain, path: c.path,
+      expires: c.expires, httpOnly: c.httpOnly, secure: c.secure, sameSite: c.sameSite});
+  try {
+    const j = await api("POST", "/api/session?id=" + encodeURIComponent(S.cur.id), {records: S.cur.records, cookies: raw});
+    S.cur.cookies = j.cookies; S.dirty = false;
+    renderAll(); loadSessions();
+    toast("تم الحفظ — تحدّثت ملفات HAR و Postman و OpenAPI والكوكيز");
+  } catch (e) { toast(e.message, true); }
+}
+async function delSession() {
+  if (!confirm("حذف الجلسة وكل ملفاتها (HAR، Postman، OpenAPI، الكوكيز)؟")) return;
+  try {
+    await api("DELETE", "/api/session?id=" + encodeURIComponent(S.cur.id));
+    S.cur = null; S.dirty = false; $("#top").innerHTML = "";
+    $("#v-req").innerHTML = $("#v-ck").innerHTML = '<div class="empty">لا توجد جلسة مفتوحة</div>';
+    loadSessions(); toast("تم الحذف");
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ---------------- requests ---------------- */
+function hostOf(u) { try { return new URL(u).host; } catch { return ""; } }
+function pathOf(u) { try { const x = new URL(u); return x.pathname + x.search; } catch { return u; } }
+function filtered() {
+  const f = S.filter, q = f.q.toLowerCase();
+  return S.cur.records.map((r, i) => [r, i]).filter(([r]) =>
+    (!f.m || r.method === f.m) && (!f.h || hostOf(r.url) === f.h) &&
+    (!f.s || String(r.status)[0] === f.s) &&
+    (!q || (r.url + " " + (r.request_body || "") + " " + (r.response_body || "").slice(0, 20000)).toLowerCase().includes(q)));
+}
+function renderRequests() {
+  const v = $("#v-req"), c = S.cur;
+  if (!c) return;
+  const hosts = [...new Set(c.records.map(r => hostOf(r.url)))].sort();
+  const methods = [...new Set(c.records.map(r => r.method))].sort();
+  v.innerHTML = `
+    <div class="list">
+      <div class="filters">
+        <input id="fq" placeholder="بحث في الرابط والمحتوى…" value="${esc(S.filter.q)}">
+        <select id="fm"><option value="">كل الطرق</option>${methods.map(m => `<option ${S.filter.m===m?"selected":""}>${esc(m)}</option>`).join("")}</select>
+        <select id="fh" class="ltr"><option value="">كل المواقع</option>${hosts.map(h => `<option ${S.filter.h===h?"selected":""}>${esc(h)}</option>`).join("")}</select>
+        <select id="fs"><option value="">كل الحالات</option>${["2","3","4","5"].map(s => `<option value="${s}" ${S.filter.s===s?"selected":""}>${s}xx</option>`).join("")}</select>
+        <button class="dan" id="bulkDel" ${c.recording ? "disabled" : ""}>حذف المعروض</button>
+      </div>
+      <div id="rows"></div>
+    </div>
+    <div class="detail" id="detail"><div class="empty" style="margin-top:80px">اختر طلباً لعرضه وتعديله</div></div>`;
+  $("#fq").oninput = e => { S.filter.q = e.target.value; renderRows(); };
+  $("#fm").onchange = e => { S.filter.m = e.target.value; renderRows(); };
+  $("#fh").onchange = e => { S.filter.h = e.target.value; renderRows(); };
+  $("#fs").onchange = e => { S.filter.s = e.target.value; renderRows(); };
+  $("#bulkDel").onclick = () => {
+    const ids = new Set(filtered().map(([, i]) => i));
+    if (!ids.size || !confirm(`حذف ${ids.size} طلب من الجلسة؟ (لا يُحفظ حتى تضغط حفظ)`)) return;
+    c.records = c.records.filter((_, i) => !ids.has(i)); S.sel = -1; setDirty(true); renderRequests();
+  };
+  renderRows();
+  if (S.sel >= 0 && c.records[S.sel]) renderDetail(S.sel);
+}
+function renderRows() {
+  const list = filtered(), LIMIT = 800;
+  $("#rows").innerHTML = list.slice(0, LIMIT).map(([r, i]) => `
+    <div class="row ${i === S.sel ? "on" : ""}" data-i="${i}">
+      <span class="m ${esc(r.method)}">${esc(r.method)}</span>
+      <span class="st s${String(r.status)[0]}">${esc(r.status)}</span>
+      <span class="u" title="${esc(r.url)}">${(r.set_cookies && r.set_cookies.length) ? "🍪 " : ""}<small>${esc(hostOf(r.url))}</small> ${esc(pathOf(r.url))}</span>
+    </div>`).join("") + (list.length > LIMIT ? `<div class="empty" style="padding:10px">يُعرض أول ${LIMIT} من ${list.length} — استخدم البحث</div>` : "")
+    + (!list.length ? '<div class="empty" style="padding:20px">لا نتائج</div>' : "");
+  $("#rows").querySelectorAll(".row").forEach(d => d.onclick = () => {
+    S.sel = +d.dataset.i; $("#rows").querySelectorAll(".row").forEach(x => x.classList.toggle("on", x === d)); renderDetail(S.sel);
+  });
+}
+function pretty(t) { try { return JSON.stringify(JSON.parse(t), null, 2); } catch { return t; } }
+function renderDetail(i) {
+  const r = S.cur.records[i], ro = S.cur.recording ? "readonly" : "";
+  const bin = r.response_encoding === "base64";
+  $("#detail").innerHTML = `
+    <div class="grid2">
+      <label>الطريقة</label><input id="dm" class="ltr" value="${esc(r.method)}" ${ro}>
+      <label>الرابط</label><input id="du" class="ltr" value="${esc(r.url)}" ${ro}>
+      <label>الحالة</label><input id="ds" class="ltr" value="${esc(r.status)}" style="width:90px" ${ro}>
+    </div>
+    <div class="bar">
+      <button class="pri" id="dApply" ${ro ? "disabled" : ""}>✓ تطبيق التعديل</button>
+      <button id="dCurl">نسخ كـ cURL</button>
+      <button id="dFmt">تنسيق JSON</button>
+      <button class="dan" id="dDel" ${ro ? "disabled" : ""}>حذف الطلب</button>
+    </div>
+    <div class="mono" style="color:var(--mut)">${esc(r.time || "")} · ${esc(r.type || "")} · ${fmtSize(r.size || 0)}${r.duration ? " · " + r.duration + " ms" : ""}</div>
+    <h3>Headers الطلب (JSON)</h3><textarea id="dqh" rows="8" ${ro}>${esc(JSON.stringify(r.request_headers || {}, null, 2))}</textarea>
+    <h3>جسم الطلب</h3><textarea id="dqb" rows="6" ${ro}>${esc(r.request_body ?? "")}</textarea>
+    <h3>Headers الرد (JSON)</h3><textarea id="dph" rows="6" ${ro}>${esc(JSON.stringify(r.response_headers || {}, null, 2))}</textarea>
+    ${(r.set_cookies && r.set_cookies.length) ? `<h3>🍪 Set-Cookie (سطر لكل كوكي)</h3><textarea id="dsc" rows="${Math.min(8, r.set_cookies.length + 1)}" ${ro}>${esc(r.set_cookies.join("\n"))}</textarea>` : ""}
+    <h3>جسم الرد ${bin ? "(ملف ثنائي base64)" : ""}</h3><textarea id="dpb" rows="16" ${ro}>${esc(r.response_body ?? "")}</textarea>`;
+  $("#dFmt").onclick = () => { ["#dqb", "#dpb"].forEach(s => { const t = $(s); t.value = pretty(t.value); }); };
+  $("#dCurl").onclick = () => copy(toCurl(r));
+  $("#dDel").onclick = () => { S.cur.records.splice(i, 1); S.sel = -1; setDirty(true); renderRequests(); };
+  $("#dApply").onclick = () => {
+    let qh, ph;
+    try { qh = JSON.parse($("#dqh").value || "{}"); ph = JSON.parse($("#dph").value || "{}"); }
+    catch { return toast("الـ headers لازم تكون JSON صحيح", true); }
+    Object.assign(r, {method: $("#dm").value.trim().toUpperCase(), url: $("#du").value.trim(),
+      status: parseInt($("#ds").value) || 0, request_headers: qh, response_headers: ph,
+      request_body: $("#dqb").value === "" ? null : $("#dqb").value, response_body: $("#dpb").value});
+    if ($("#dsc")) r.set_cookies = $("#dsc").value.split("\n").map(x => x.trim()).filter(Boolean);
+    setDirty(true); renderRows(); toast("تم التطبيق — اضغط حفظ لتحديث الملفات");
+  };
+}
+function toCurl(r) {
+  const q = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+  let out = "curl -X " + r.method + " " + q(r.url);
+  for (const [k, v] of Object.entries(r.request_headers || {}))
+    if (!k.startsWith(":") && k.toLowerCase() !== "content-length") out += " \\\n  -H " + q(k + ": " + v);
+  if (r.request_body) out += " \\\n  --data-raw " + q(r.request_body);
+  return out + " --compressed";
+}
+
+/* ---------------- cookies ---------------- */
+const CATS = {login: "دخول", maybe_login: "ربما دخول", csrf: "حماية CSRF", other: "أخرى", preference: "تفضيلات", tracking: "تتبع وإعلانات"};
+function renderCookies() {
+  const v = $("#v-ck"), c = S.cur;
+  if (!c) return;
+  const an = c.cookies, sm = an.summary, ro = c.recording ? "disabled" : "";
+  const q = S.ckq.toLowerCase();
+  const counts = {};
+  Object.values(an.sites).forEach(s => s.cookies.forEach(k => counts[k.category] = (counts[k.category] || 0) + 1));
+  let html = `
+    <div class="chips">
+      <input id="ckq" placeholder="بحث بالاسم أو القيمة أو الموقع…" value="${esc(S.ckq)}" style="min-width:240px">
+      <select id="ckcat"><option value="">كل الأنواع</option>${Object.entries(CATS).map(([k, l]) =>
+        `<option value="${k}" ${S.ckcat===k?"selected":""}>${l} (${counts[k] || 0})</option>`).join("")}</select>
+      <span style="flex:1"></span>
+      <span class="chip">آخر تحليل: ${esc(an.generated)}</span>
+      <span class="chip ltr">${esc(c.files.cookies_txt)}</span>
+    </div>`;
+  if (sm.login_requests && sm.login_requests.length)
+    html += `<details><summary>🔑 طلبات تسجيل دخول مكتشفة (${sm.login_requests.length})</summary><pre>${esc(sm.login_requests.join("\n"))}</pre></details>`;
+  let any = false;
+  for (const [site, s] of Object.entries(an.sites)) {
+    const rows = s.cookies.map((k, idx) => [k, idx]).filter(([k]) =>
+      (!S.ckcat || k.category === S.ckcat) &&
+      (!q || (site + " " + k.name + " " + k.value + " " + k.domain).toLowerCase().includes(q)));
+    if (!rows.length) continue;
+    any = true;
+    html += `<div class="site" data-site="${esc(site)}">
+      <div class="h"><b>${esc(site)}</b>
+        <span class="chip">${s.count} كوكي</span>
+        ${s.login_names.length ? `<span class="chip">🔑 ${esc(s.login_names.join("، "))}</span>` : ""}
+        <span style="flex:1"></span>
+        <button data-copy="login">نسخ كوكيز الدخول</button>
+        <button data-copy="all">نسخ Cookie header</button>
+        <button data-add ${ro}>+ كوكي</button>
+      </div>
+      ${rows.map(([k, idx]) => cookieRow(k, idx, ro)).join("")}
+    </div>`;
+  }
+  if (!any) html += '<div class="empty" style="margin-top:40px">لا توجد كوكيز</div>';
+  v.innerHTML = html;
+  $("#ckq").oninput = e => { S.ckq = e.target.value; const p = e.target.selectionStart; renderCookies(); const n = $("#ckq"); n.focus(); n.setSelectionRange(p, p); };
+  $("#ckcat").onchange = e => { S.ckcat = e.target.value; renderCookies(); };
+  v.querySelectorAll(".site").forEach(box => {
+    const s = an.sites[box.dataset.site];
+    box.querySelector('[data-copy="login"]').onclick = () => copy(s.login_cookie_header || "");
+    box.querySelector('[data-copy="all"]').onclick = () => copy(s.cookie_header || "");
+    box.querySelector("[data-add]").onclick = () => {
+      const base = s.cookies[0] || {};
+      s.cookies.unshift({name: "", value: "", domain: base.domain || "." + box.dataset.site, path: "/", expires: -1,
+        httpOnly: false, secure: true, sameSite: "Lax", category: "other", category_label: "جديد", reasons: [], sent_count: 0,
+        expires_text: "جلسة", flags: []});
+      s.count++; setDirty(true); renderCookies();
+    };
+    box.querySelectorAll(".ck").forEach(row => {
+      const k = s.cookies[+row.dataset.i];
+      row.querySelector(".kn").oninput = e => { k.name = e.target.value; setDirtyQuiet(); };
+      row.querySelector(".kv").oninput = e => { k.value = e.target.value; setDirtyQuiet(); };
+      row.querySelector(".kd").oninput = e => { k.domain = e.target.value; setDirtyQuiet(); };
+      row.querySelector("[data-del]").onclick = () => { s.cookies.splice(+row.dataset.i, 1); s.count--; setDirty(true); renderCookies(); };
+      row.querySelector("[data-cp]").onclick = () => copy(k.value);
+    });
+  });
+}
+function setDirtyQuiet() { if (!S.dirty) setDirty(true); }
+function cookieRow(k, idx, ro) {
+  const f = [];
+  if (k.httpOnly) f.push("HttpOnly");
+  if (k.secure) f.push("Secure");
+  if (k.sameSite) f.push("SameSite=" + k.sameSite);
+  if (k.sent_count) f.push("أُرسل ×" + k.sent_count);
+  const jwt = k.jwt ? `<details><summary>🔓 JWT${k.jwt.user ? " — " + esc(Object.values(k.jwt.user).slice(0, 2).join(" / ")) : ""}${k.jwt.remaining ? " — " + esc(k.jwt.remaining) : ""}</summary>
+      <pre>${esc(JSON.stringify({payload: k.jwt.payload, header: k.jwt.header, exp: k.jwt.exp_text, iat: k.jwt.iat_text}, null, 2))}</pre></details>` : "";
+  const why = (k.reasons && k.reasons.length) ? `<details><summary>ليش؟ (درجة ${k.score || 0})</summary><ul class="reasons">${k.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : "";
+  const setby = k.set_by ? `<div style="font-size:11.5px;color:var(--mut)" class="ltr" title="${esc(k.set_by.url)}">← ${esc(k.set_by.method)} ${esc(pathOf(k.set_by.url)).slice(0, 60)}</div>` : "";
+  return `<div class="ck" data-i="${idx}">
+    <div><div class="cat ${esc(k.category)}">${esc(CATS[k.category] || k.category_label || "")}</div></div>
+    <div><input class="kn ltr mono" value="${esc(k.name)}" placeholder="الاسم" ${ro}>
+      <input class="kd ltr mono" value="${esc(k.domain)}" placeholder="الدومين" style="margin-top:4px;font-size:11.5px" ${ro}>${setby}</div>
+    <div><input class="kv ltr mono" value="${esc(k.value)}" placeholder="القيمة" ${ro}>
+      <div class="flags">${f.map(x => `<span class="flag">${esc(x)}</span>`).join("")}</div>${jwt}${why}</div>
+    <div style="font-size:12.5px" class="${k.expired ? "" : ""}">${k.expired ? '<span class="flag exp">منتهي</span> ' : ""}${esc(k.expires_text || "")}</div>
+    <div style="display:flex;gap:4px;flex-direction:column"><button data-cp>نسخ</button><button class="dan" data-del ${ro}>حذف</button></div>
+  </div>`;
+}
+
+/* ---------------- settings ---------------- */
+async function renderSettings() {
+  const v = $("#v-set");
+  try {
+    const {settings: s} = await api("GET", "/api/settings");
+    v.innerHTML = `<div class="form">
+      <label>صفحة البداية</label><input id="s_url" class="ltr" value="${esc(s.start_url)}">
+      <label>المتصفح</label><select id="s_browser">${[["msedge","Microsoft Edge (موجود بالويندوز)"],["chrome","Google Chrome"],["chromium","Chromium (يُحمَّل مع Playwright)"]]
+        .map(([k, l]) => `<option value="${k}" ${s.browser===k?"selected":""}>${l}</option>`).join("")}</select>
+      <label>سجّل هذه المواقع فقط</label><textarea id="s_only" rows="3">${esc(s.only.join("\n"))}</textarea>
+      <small>موقع بكل سطر (مثال: example.com). فارغ = كل المواقع.</small>
+      <label>تجاهل الروابط اللي فيها</label><textarea id="s_ignore" rows="3">${esc(s.ignore.join("\n"))}</textarea>
+      <small>كلمة أو دومين بكل سطر.</small>
+      <label>تجاهل أدوات التتبع</label><label style="padding:0"><input type="checkbox" id="s_def" ${s.default_ignore?"checked":""}> Google Analytics، Hotjar، Clarity…</label>
+      <label>تسجيل إرسال النماذج</label><label style="padding:0"><input type="checkbox" id="s_form" ${s.record_form_posts?"checked":""}> يلتقط تسجيل الدخول التقليدي (نموذج ينقلك لصفحة)</label>
+      <label>أقصى حجم للرد (MB)</label><input id="s_max" type="number" min="1" value="${esc(s.max_body_mb)}" style="width:100px">
+      <label>مجلد السجلات</label><input id="s_out" class="ltr" value="${esc(s.out_dir)}">
+      <label>مجلد الملف الشخصي</label><input id="s_prof" class="ltr" value="${esc(s.profile_dir)}">
+      <small>يحفظ تسجيل الدخول بين المرات. احذفه لتبدأ نظيفاً.</small>
+      <span></span><div class="bar"><button class="pri" id="s_save">💾 حفظ الإعدادات</button><button id="s_launch">▶ حفظ وابدأ التصفح</button></div>
+    </div>`;
+    const collect = () => ({start_url: $("#s_url").value, browser: $("#s_browser").value, only: $("#s_only").value,
+      ignore: $("#s_ignore").value, default_ignore: $("#s_def").checked, record_form_posts: $("#s_form").checked,
+      max_body_mb: $("#s_max").value, out_dir: $("#s_out").value, profile_dir: $("#s_prof").value});
+    $("#s_save").onclick = async () => { try { await api("POST", "/api/settings", collect()); toast("تم حفظ الإعدادات"); loadSessions(); } catch (e) { toast(e.message, true); } };
+    $("#s_launch").onclick = async () => { try { await api("POST", "/api/settings", collect()); await launch(); } catch (e) { toast(e.message, true); } };
+  } catch (e) { v.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+
+/* ---------------- actions ---------------- */
+async function launch() {
+  try { await api("POST", "/api/launch"); toast("يتم فتح المتصفح… الجلسة الجديدة تظهر بالقائمة"); setTimeout(loadSessions, 2500); }
+  catch (e) { toast(e.message, true); }
+}
+$("#btnLaunch").onclick = launch;
+$("#btnFolder").onclick = () => api("POST", "/api/open-folder").catch(e => toast(e.message, true));
+$("#btnRefresh").onclick = () => { loadSessions(); if (S.cur && !S.dirty) openSession(S.cur.id, true); };
+$("#btnOpen").onclick = () => $("#file").click();
+$("#file").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    const j = await api("POST", "/api/import", {name: f.name, content: await f.text()});
+    await loadSessions(); await openSession(j.id); toast("تم فتح الملف كجلسة جديدة");
+  } catch (err) { toast(err.message, true); }
+};
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === t));
+  document.querySelectorAll(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + t.dataset.v));
+  S.tab = t.dataset.v;
+  if (t.dataset.v === "set") renderSettings();
+});
+window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (S.dirty && S.cur && !S.cur.recording) save(); } });
+
+// تحديث تلقائي: قائمة الجلسات، والجلسة المفتوحة إذا كانت قيد التسجيل
+setInterval(() => {
+  loadSessions();
+  if (S.cur && S.cur.recording && !S.dirty) openSession(S.cur.id, true);
+}, 4000);
+loadSessions();
+</script>
+</body>
+</html>
