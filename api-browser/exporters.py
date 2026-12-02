@@ -121,18 +121,52 @@ def record_to_har(rec):
     return entry
 
 
-def to_har(records):
+def websocket_to_har(w):
+    """صيغة Chrome DevTools: _webSocketMessages"""
+    msgs = []
+    for f in w.get("frames", []):
+        msgs.append({"type": "send" if f.get("dir") == "send" else "receive",
+                     "time": f.get("t", 0), "opcode": 2 if f.get("binary") else 1, "data": f.get("data", "")})
+    return {
+        "startedDateTime": w.get("opened"), "time": 0,
+        "request": {"method": "GET", "url": w.get("url"), "httpVersion": "HTTP/1.1", "headers": [],
+                    "queryString": [], "cookies": [], "headersSize": -1, "bodySize": 0},
+        "response": {"status": 101, "statusText": "Switching Protocols", "httpVersion": "HTTP/1.1",
+                     "headers": [], "cookies": [], "content": {"size": 0, "mimeType": ""},
+                     "redirectURL": "", "headersSize": -1, "bodySize": 0},
+        "cache": {}, "timings": {"send": 0, "wait": 0, "receive": 0},
+        "_resourceType": "websocket", "_webSocketMessages": msgs,
+    }
+
+
+def to_har(records, websockets=None):
+    entries = [record_to_har(r) for r in records] + [websocket_to_har(w) for w in websockets or []]
+    entries.sort(key=lambda e: e.get("startedDateTime") or "")
     return {"log": {
         "version": "1.2",
-        "creator": {"name": "API Browser", "version": "2.0"},
+        "creator": {"name": "API Browser", "version": "3.0"},
         "pages": [],
-        "entries": [record_to_har(r) for r in records],
+        "entries": entries,
     }}
+
+
+def har_to_websockets(har):
+    out = []
+    for e in har.get("log", {}).get("entries", []):
+        if e.get("_resourceType") == "websocket" or "_webSocketMessages" in e:
+            out.append({"url": e.get("request", {}).get("url"), "opened": e.get("startedDateTime"),
+                        "closed": None, "page": None, "dropped": 0,
+                        "frames": [{"dir": "send" if m.get("type") == "send" else "recv",
+                                    "t": m.get("time", 0), "binary": m.get("opcode") == 2,
+                                    "data": m.get("data", "")} for m in e.get("_webSocketMessages", [])]})
+    return out
 
 
 def har_to_records(har):
     recs = []
     for e in har.get("log", {}).get("entries", []):
+        if e.get("_resourceType") == "websocket" or "_webSocketMessages" in e:
+            continue
         req, resp = e.get("request", {}), e.get("response", {})
         content = resp.get("content", {})
         resp_h = OrderedDict()
@@ -418,6 +452,9 @@ def session_files(base):
         "openapi": base + "_openapi",
         "cookies": base + ".cookies.json",
         "cookies_txt": base + ".cookies.txt",
+        "insomnia": base + ".insomnia.json",
+        "python": base + ".requests.py",
+        "extra": base + ".extra.json",
         "lock": base + ".lock",
     }
 
@@ -442,11 +479,15 @@ def read_records(base):
     return recs
 
 
-def export_all(records, analysis, base):
+def export_all(records, analysis, base, websockets=None):
     """base بدون امتداد، مثال logs/api_20261116_1522"""
+    import tools
     f = session_files(base)
-    _write(f["har"], to_har(records))
-    _write(f["postman"], to_postman(records, analysis, os.path.basename(base)))
+    name = os.path.basename(base)
+    _write(f["har"], to_har(records, websockets))
+    _write(f["postman"], to_postman(records, analysis, name))
+    _write(f["insomnia"], tools.to_insomnia(records, analysis, name))
+    _write(f["python"], tools.to_python(records, analysis, name), is_json=False)
     if os.path.isdir(f["openapi"]):
         shutil.rmtree(f["openapi"])
     os.makedirs(f["openapi"], exist_ok=True)
@@ -457,26 +498,72 @@ def export_all(records, analysis, base):
         _write(f["cookies_txt"], ck.to_netscape(analysis), is_json=False)
 
 
+def export_shared(records, analysis, base, websockets=None):
+    """نسخة للمشاركة: كل الكوكيز والتوكنات وكلمات السر مخفية (***)."""
+    import secure
+    export_all(secure.mask_records(records), secure.mask_analysis(analysis),
+               base + "_shared", secure.mask_websockets(websockets))
+    return base + "_shared"
+
+
+def remove_exports(base):
+    """حذف الملفات المولدة (تُستعمل لما الجلسة تتشفر، حتى ما يبقى شيء مكشوف)"""
+    f = session_files(base)
+    for k in ("har", "postman", "insomnia", "python", "cookies", "cookies_txt"):
+        if os.path.exists(f[k]):
+            os.remove(f[k])
+    if os.path.isdir(f["openapi"]):
+        shutil.rmtree(f["openapi"])
+
+
 # ---------------------------------------------------------------- ملف الجلسة الواحد
 SESSION_FORMAT = "api-browser-session"
 
 
-def write_session(path, records, analysis, meta=None):
-    """ملف .apilog واحد فيه كل شيء: الطلبات + الكوكيز المحللة. هذا الملف تفتحه لوحة الإعدادات."""
+def write_session(path, records, analysis, meta=None, storage=None, websockets=None, password=None):
+    """ملف .apilog واحد فيه كل شيء: الطلبات + الكوكيز + التخزين + WebSocket.
+    مع كلمة سر: يتشفر بالكامل (AES-256-GCM)."""
     data = OrderedDict([
         ("format", SESSION_FORMAT),
-        ("version", 2),
+        ("version", 3),
         ("saved", __import__("datetime").datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
         ("meta", meta or {}),
         ("records", records),
         ("cookies", analysis),
+        ("storage", storage or {}),
+        ("websockets", websockets or []),
     ])
-    _write(path, data)
+    if password:
+        import secure
+        blob = json.dumps(data, ensure_ascii=False).encode("utf-8")
+        _write(path, secure.encrypt(blob, password))
+    else:
+        _write(path, data)
 
 
-def read_session(path):
+def read_session(path, password=None):
+    """يرجع dict الجلسة، مع encrypted=True/False. ملف مشفر بدون كلمة سر يرفع secure.NeedPassword"""
+    import secure
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
+    encrypted = secure.is_encrypted(data)
+    if encrypted:
+        data = json.loads(secure.decrypt(data, password).decode("utf-8"))
     if not isinstance(data, dict) or data.get("format") != SESSION_FORMAT:
         raise ValueError("هذا ليس ملف جلسة API Browser")
+    data.setdefault("storage", {})
+    data.setdefault("websockets", [])
+    data["encrypted"] = encrypted
     return data
+
+
+def peek_session(path):
+    """معلومات سريعة بدون فك التشفير"""
+    import secure
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if secure.is_encrypted(data):
+        return {"encrypted": True}
+    return {"encrypted": False, "count": len(data.get("records", [])),
+            "cookies": (data.get("cookies") or {}).get("summary"),
+            "storage": len(data.get("storage") or {}), "websockets": len(data.get("websockets") or [])}

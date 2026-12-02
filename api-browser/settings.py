@@ -17,6 +17,11 @@ DEFAULTS = {
     "max_body_mb": 10,
     "out_dir": "logs",
     "profile_dir": "browser_profile",
+    "profiles": ["default"],    # الحسابات (كل حساب له ملف شخصي منفصل للمتصفح)
+    "profile": "default",       # الحساب المستعمل افتراضياً
+    "capture_storage": True,    # حفظ localStorage و sessionStorage
+    "capture_websockets": True, # تسجيل رسائل WebSocket
+    "encrypt_sessions": False,  # يطلب كلمة سر عند الإغلاق ويشفّر ملف الجلسة
 }
 
 
@@ -47,6 +52,9 @@ def save(data):
         else:
             v = str(v).strip() or d
         s[k] = v
+    s["profiles"] = [p for i, p in enumerate(s["profiles"]) if p and p not in s["profiles"][:i]] or ["default"]
+    if s["profile"] not in s["profiles"]:
+        s["profiles"].insert(0, s["profile"])
     with open(PATH, "w", encoding="utf-8") as f:
         json.dump(s, f, ensure_ascii=False, indent=2)
     return s
@@ -54,3 +62,22 @@ def save(data):
 
 def abspath(p):
     return p if os.path.isabs(p) else os.path.join(HERE, p)
+
+
+def safe_name(name):
+    import re
+    return re.sub(r"[^\w.-]", "_", name or "default")[:40] or "default"
+
+
+def profile_path(s, name=None):
+    """default -> browser_profile ، غيره -> browser_profile-<الاسم>"""
+    name = name or s["profile"]
+    base = abspath(s["profile_dir"])
+    return base if name == "default" else base + "-" + safe_name(name)
+
+
+def pending_path(name):
+    """كوكيز وتخزين تنتظر التطبيق على المتصفح في التشغيل القادم لهذا الحساب"""
+    d = os.path.join(HERE, "pending")
+    os.makedirs(d, exist_ok=True)
+    return os.path.join(d, safe_name(name) + ".json")

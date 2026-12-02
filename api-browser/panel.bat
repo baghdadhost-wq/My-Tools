@@ -7,5 +7,10 @@ if errorlevel 1 (
   pause
   exit /b
 )
+python -c "import cryptography" 2>nul
+if errorlevel 1 (
+  echo Installing cryptography ^(for password-protected sessions^)...
+  python -m pip install cryptography
+)
 rem لوحة الإعدادات: برنامج مستقل يفتح ملفات الجلسات (.apilog) ويعدلها
 start "" pythonw "%~dp0panel.py" %*
