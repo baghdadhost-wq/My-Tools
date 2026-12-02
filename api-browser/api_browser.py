@@ -8,14 +8,15 @@ API Browser - متصفح عادي يسجل طلبات الـ API فقط
 - عند الإغلاق يحفظ كل كوكيز المواقع اللي زرتها (حتى HttpOnly) مصنفة ومحللة.
 
 الملفات (داخل logs):
-    api_<التاريخ>.jsonl                    السجل الأساسي (يُكتب مباشرة أثناء التصفح)
+    api_<التاريخ>.apilog                   ملف الجلسة — يُنشأ عند إغلاق المتصفح وتفتحه لوحة الإعدادات
+    api_<التاريخ>.jsonl                    سجل مؤقت أثناء التصفح (يُحذف عند الإغلاق السليم)
     api_<التاريخ>.har                      للـ DevTools
     api_<التاريخ>.postman_collection.json  لـ Postman
     api_<التاريخ>_openapi/<الموقع>.json    OpenAPI 3
     api_<التاريخ>.cookies.json             الكوكيز مصنفة (دخول / CSRF / تتبع ...)
     api_<التاريخ>.cookies.txt              صيغة Netscape لـ curl و wget
 
-الإعدادات من settings.json (لوحة التحكم: python panel.py) ويمكن تجاوزها:
+الإعدادات من settings.json (تتعدل من لوحة الإعدادات) ويمكن تجاوزها:
     python api_browser.py --url https://example.com --only example.com
 """
 
@@ -32,7 +33,7 @@ from urllib.parse import urlparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cookies as ck
 import settings as cfg
-from exporters import export_all, session_files
+from exporters import export_all, session_files, write_session
 
 from playwright.async_api import async_playwright
 
@@ -195,10 +196,16 @@ class Recorder:
             await asyncio.gather(*list(self.tasks), return_exceptions=True)
         analysis = await self.export(raw_cookies if raw_cookies is not None else ck.derive_from_records(self.records))
         self.jsonl.close()
-        try:
-            os.remove(self.files["lock"])
-        except OSError:
-            pass
+        # الملف النهائي: كل الجلسة بملف واحد تفتحه لوحة الإعدادات
+        meta = {"start_url": self.s["start_url"], "browser": self.s["browser"],
+                "visited": sorted(self.visited)[:200]}
+        write_session(self.files["apilog"], self.records, analysis, meta)
+        # السجل المؤقت (للحماية من الانقطاع) ما عاد له حاجة
+        for k in ("jsonl", "lock"):
+            try:
+                os.remove(self.files[k])
+            except OSError:
+                pass
         return analysis
 
 
@@ -248,11 +255,11 @@ async def main(s):
             pass
 
     sm = analysis["summary"]
-    print("\nتم حفظ %d طلب API و %d كوكي (%d دخول) من %d موقع:" % (
+    print("\nتم حفظ %d طلب API و %d كوكي (%d دخول) من %d موقع." % (
         len(rec.records), sm["cookies"], sm["login"], sm["sites"]))
-    for k in ("jsonl", "har", "postman", "openapi", "cookies", "cookies_txt"):
-        print("  ", rec.files[k])
-    print("\nلعرضها وتعديلها: python panel.py")
+    print("\nملف الجلسة (افتحه بلوحة الإعدادات أو انقر عليه نقرتين):")
+    print("   ", rec.files["apilog"])
+    print("\nوبجانبه: HAR و Postman و OpenAPI و cookies.json و cookies.txt")
 
 
 def parse_args():

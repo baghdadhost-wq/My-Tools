@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>لوحة API Browser</title>
+<title>لوحة الإعدادات — API Browser</title>
 <link rel="icon" href="data:,">
 <style>
 :root{--bg:#0f1115;--panel:#171a21;--panel2:#1e222b;--line:#2a2f3a;--text:#e6e8ec;--mut:#9aa1ad;
@@ -30,8 +30,9 @@ aside .tools{padding:10px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px 
 .sess{padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
 .sess:hover{background:var(--panel2)}
 .sess.on{background:#1b2740;border-right:3px solid var(--acc)}
+.drop{outline:3px dashed var(--acc);outline-offset:-8px}
 .sess b{display:block;font-size:13px}
-.sess small{color:var(--mut);display:block}
+.sess small{color:var(--mut);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
 .top{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .top .name{font-weight:600}
@@ -93,22 +94,21 @@ details pre{background:#0c0e12;border:1px solid var(--line);border-radius:6px;pa
 </head>
 <body>
 <header>
-  <h1>🧭 لوحة API Browser</h1>
-  <span id="bstate" class="pill">المتصفح متوقف</span>
-  <button class="pri" id="btnLaunch">▶ ابدأ التصفح</button>
+  <h1>🧭 لوحة الإعدادات — API Browser</h1>
+  <button class="pri" id="btnPick">📄 فتح ملف…</button>
   <button id="btnFolder">📂 مجلد السجلات</button>
 </header>
 <div class="wrap">
   <aside>
     <div class="tools">
-      <button id="btnOpen">📄 فتح ملف…</button>
-      <button id="btnRefresh">⟳ تحديث</button>
-      <input type="file" id="file" accept=".jsonl,.har,.json" hidden>
+      <b style="flex:1;align-self:center">الملفات الأخيرة</b>
+      <button id="btnRefresh" title="تحديث">⟳</button>
+      <input type="file" id="file" accept=".apilog,.har,.jsonl" hidden>
     </div>
     <div id="sessions"></div>
   </aside>
   <main>
-    <div class="top" id="top"><span class="empty" style="margin:0">اختر جلسة من القائمة أو افتح ملفاً</span></div>
+    <div class="top" id="top"><span class="empty" style="margin:0">افتح ملف الجلسة (.apilog) اللي ينشئه المتصفح عند الإغلاق — أو اسحبه لهذه النافذة</span></div>
     <div class="tabs">
       <div class="tab on" data-v="req">الطلبات</div>
       <div class="tab" data-v="ck">الكوكيز</div>
@@ -123,7 +123,8 @@ details pre{background:#0c0e12;border:1px solid var(--line);border-radius:6px;pa
 
 <script>
 const TOKEN = "__TOKEN__";
-const S = {sessions: [], cur: null, sel: -1, dirty: false, filter: {q: "", m: "", h: "", s: ""}, ckq: "", ckcat: "", tab: "req"};
+const INITIAL = "__INITIAL__";
+const S = {files: [], cur: null, sel: -1, dirty: false, filter: {q: "", m: "", h: "", s: ""}, ckq: "", ckcat: "", tab: "req"};
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -142,54 +143,64 @@ function fmtSize(n) { return n > 1048576 ? (n/1048576).toFixed(1)+" MB" : n > 10
 function setDirty(v) { S.dirty = v; renderTop(); }
 function copy(text) { navigator.clipboard.writeText(text).then(() => toast("تم النسخ")); }
 
-/* ---------------- sessions ---------------- */
-async function loadSessions() {
-  try {
-    const j = await api("GET", "/api/sessions");
-    S.sessions = j.sessions;
-    $("#bstate").textContent = j.browser_running ? "● المتصفح يعمل" : "المتصفح متوقف";
-    $("#bstate").className = "pill" + (j.browser_running ? " live" : "");
-    $("#btnLaunch").disabled = j.browser_running;
-    renderSessions();
-  } catch (e) { toast(e.message, true); }
+/* ---------------- files ---------------- */
+async function loadRecent() {
+  try { S.files = (await api("GET", "/api/recent")).files; renderFiles(); }
+  catch (e) { toast(e.message, true); }
 }
-function renderSessions() {
+function renderFiles() {
   const el = $("#sessions");
-  if (!S.sessions.length) { el.innerHTML = '<div class="empty" style="padding:20px">لا توجد جلسات بعد.<br>اضغط «ابدأ التصفح».</div>'; return; }
-  el.innerHTML = S.sessions.map(s => `
-    <div class="sess ${S.cur && S.cur.id === s.id ? "on" : ""}" data-id="${esc(s.id)}">
-      <b>${s.recording ? "🔴 " : ""}${s.id.startsWith("imported_") ? "📥 مستورد · " : ""}${esc(s.modified)}</b>
-      <small>${s.count} طلب · ${fmtSize(s.size)}${s.cookies ? " · 🍪 " + s.cookies.cookies + (s.cookies.login ? " (" + s.cookies.login + " دخول)" : "") : ""}</small>
-      <small class="ltr">${esc(s.hosts.join(" · ") || s.id)}</small>
+  if (!S.files.length) { el.innerHTML = '<div class="empty" style="padding:20px">لا توجد ملفات بعد.<br>شغّل المتصفح (browser.bat) وأغلقه، ثم افتح الملف هنا.</div>'; return; }
+  el.innerHTML = S.files.map((f, i) => `
+    <div class="sess ${S.cur && S.cur.path === f.path ? "on" : ""}" data-i="${i}" title="${esc(f.path)}">
+      <b>${f.recording ? "🔴 قيد التسجيل · " : f.kind === "jsonl" ? "⚠️ غير مكتمل · " : f.kind === "har" ? "HAR · " : ""}${esc(f.modified)}</b>
+      <small class="ltr">${esc(f.name)}</small>
+      <small>${f.count != null ? f.count + " طلب · " : ""}${fmtSize(f.size)}${f.cookies ? " · 🍪 " + f.cookies.cookies + (f.cookies.login ? " (" + f.cookies.login + " دخول)" : "") : ""}</small>
     </div>`).join("");
-  el.querySelectorAll(".sess").forEach(d => d.onclick = () => openSession(d.dataset.id));
+  el.querySelectorAll(".sess").forEach(d => d.onclick = () => openFile(S.files[+d.dataset.i].path));
 }
-async function openSession(id, keepSel) {
+async function openFile(path, keepSel) {
   if (S.dirty && !confirm("في تعديلات غير محفوظة. تتجاهلها؟")) return;
   try {
-    S.cur = await api("GET", "/api/session?id=" + encodeURIComponent(id));
+    S.cur = await api("GET", "/api/file?path=" + encodeURIComponent(path));
     if (!keepSel) S.sel = -1;
     S.dirty = false;
-    renderAll();
+    document.title = S.cur.name + " — لوحة الإعدادات";
+    renderAll(); loadRecent();
+    if (S.cur.converted_from) toast("تم تحويل الملف إلى " + S.cur.name + " (الأصل بقي كما هو)");
   } catch (e) { toast(e.message, true); }
 }
-function renderAll() { renderSessions(); renderTop(); renderRequests(); renderCookies(); }
+async function pick() {
+  try {
+    const j = await api("POST", "/api/pick");
+    if (j.path) openFile(j.path);
+  } catch (e) { toast(e.message + " — جرّب سحب الملف للنافذة", true); $("#file").click(); }
+}
+async function importFile(f) {
+  try {
+    const j = await api("POST", "/api/import", {name: f.name, content: await f.text()});
+    openFile(j.path);
+  } catch (e) { toast(e.message, true); }
+}
+function renderAll() { renderFiles(); renderTop(); renderRequests(); renderCookies(); }
 
 function renderTop() {
   const c = S.cur, el = $("#top");
   if (!c) return;
   const sm = c.cookies.summary;
   el.innerHTML = `
-    <span class="name ltr">${esc(c.id)}</span>
-    ${c.recording ? '<span class="pill live">🔴 قيد التسجيل — للقراءة فقط</span>' : ""}
+    <span class="name ltr" title="${esc(c.path)}">${esc(c.name)}</span>
+    ${c.recording ? '<span class="pill live">🔴 المتصفح يسجل الآن — للقراءة فقط</span>' : ""}
     <span class="chip">${c.records.length} طلب</span>
     <span class="chip">🍪 ${sm.cookies} كوكي · ${sm.login} دخول · ${sm.sites} موقع</span>
     ${S.dirty ? '<span class="dirty">● تعديلات غير محفوظة</span>' : ""}
     <span style="flex:1"></span>
     <button class="pri" id="btnSave" ${!S.dirty || c.recording ? "disabled" : ""}>💾 حفظ وتحديث الملفات</button>
-    <button class="dan" id="btnDel" ${c.recording ? "disabled" : ""}>🗑 حذف الجلسة</button>`;
+    <button id="btnShow">📂 إظهار بالمجلد</button>
+    <button class="dan" id="btnDel" ${c.recording ? "disabled" : ""}>🗑 حذف</button>`;
   $("#btnSave").onclick = save;
   $("#btnDel").onclick = delSession;
+  $("#btnShow").onclick = () => api("POST", "/api/open-folder?path=" + encodeURIComponent(c.path)).catch(e => toast(e.message, true));
 }
 async function save() {
   const raw = [];
@@ -197,19 +208,19 @@ async function save() {
     for (const c of s.cookies) if (c.name) raw.push({name: c.name, value: c.value, domain: c.domain, path: c.path,
       expires: c.expires, httpOnly: c.httpOnly, secure: c.secure, sameSite: c.sameSite});
   try {
-    const j = await api("POST", "/api/session?id=" + encodeURIComponent(S.cur.id), {records: S.cur.records, cookies: raw});
+    const j = await api("POST", "/api/file?path=" + encodeURIComponent(S.cur.path), {records: S.cur.records, cookies: raw});
     S.cur.cookies = j.cookies; S.dirty = false;
-    renderAll(); loadSessions();
+    renderAll(); loadRecent();
     toast("تم الحفظ — تحدّثت ملفات HAR و Postman و OpenAPI والكوكيز");
   } catch (e) { toast(e.message, true); }
 }
 async function delSession() {
-  if (!confirm("حذف الجلسة وكل ملفاتها (HAR، Postman، OpenAPI، الكوكيز)؟")) return;
+  if (!confirm("حذف " + S.cur.name + " وكل الملفات المولدة منه (HAR، Postman، OpenAPI، الكوكيز)؟")) return;
   try {
-    await api("DELETE", "/api/session?id=" + encodeURIComponent(S.cur.id));
+    await api("DELETE", "/api/file?path=" + encodeURIComponent(S.cur.path));
     S.cur = null; S.dirty = false; $("#top").innerHTML = "";
     $("#v-req").innerHTML = $("#v-ck").innerHTML = '<div class="empty">لا توجد جلسة مفتوحة</div>';
-    loadSessions(); toast("تم الحذف");
+    document.title = "لوحة الإعدادات — API Browser"; loadRecent(); toast("تم الحذف");
   } catch (e) { toast(e.message, true); }
 }
 
@@ -326,7 +337,7 @@ function renderCookies() {
         `<option value="${k}" ${S.ckcat===k?"selected":""}>${l} (${counts[k] || 0})</option>`).join("")}</select>
       <span style="flex:1"></span>
       <span class="chip">آخر تحليل: ${esc(an.generated)}</span>
-      <span class="chip ltr">${esc(c.files.cookies_txt)}</span>
+
     </div>`;
   if (sm.login_requests && sm.login_requests.length)
     html += `<details><summary>🔑 طلبات تسجيل دخول مكتشفة (${sm.login_requests.length})</summary><pre>${esc(sm.login_requests.join("\n"))}</pre></details>`;
@@ -401,7 +412,7 @@ async function renderSettings() {
   const v = $("#v-set");
   try {
     const {settings: s} = await api("GET", "/api/settings");
-    v.innerHTML = `<div class="form">
+    v.innerHTML = `<div class="empty" style="margin:0 0 14px;text-align:right">هذه إعدادات <b>المتصفح</b> — تُطبَّق في المرة القادمة اللي تشغّله فيها (browser.bat).</div><div class="form">
       <label>صفحة البداية</label><input id="s_url" class="ltr" value="${esc(s.start_url)}">
       <label>المتصفح</label><select id="s_browser">${[["msedge","Microsoft Edge (موجود بالويندوز)"],["chrome","Google Chrome"],["chromium","Chromium (يُحمَّل مع Playwright)"]]
         .map(([k, l]) => `<option value="${k}" ${s.browser===k?"selected":""}>${l}</option>`).join("")}</select>
@@ -415,33 +426,27 @@ async function renderSettings() {
       <label>مجلد السجلات</label><input id="s_out" class="ltr" value="${esc(s.out_dir)}">
       <label>مجلد الملف الشخصي</label><input id="s_prof" class="ltr" value="${esc(s.profile_dir)}">
       <small>يحفظ تسجيل الدخول بين المرات. احذفه لتبدأ نظيفاً.</small>
-      <span></span><div class="bar"><button class="pri" id="s_save">💾 حفظ الإعدادات</button><button id="s_launch">▶ حفظ وابدأ التصفح</button></div>
+      <span></span><div class="bar"><button class="pri" id="s_save">💾 حفظ الإعدادات</button></div>
     </div>`;
     const collect = () => ({start_url: $("#s_url").value, browser: $("#s_browser").value, only: $("#s_only").value,
       ignore: $("#s_ignore").value, default_ignore: $("#s_def").checked, record_form_posts: $("#s_form").checked,
       max_body_mb: $("#s_max").value, out_dir: $("#s_out").value, profile_dir: $("#s_prof").value});
-    $("#s_save").onclick = async () => { try { await api("POST", "/api/settings", collect()); toast("تم حفظ الإعدادات"); loadSessions(); } catch (e) { toast(e.message, true); } };
-    $("#s_launch").onclick = async () => { try { await api("POST", "/api/settings", collect()); await launch(); } catch (e) { toast(e.message, true); } };
+    $("#s_save").onclick = async () => { try { await api("POST", "/api/settings", collect()); toast("تم حفظ الإعدادات — تُطبَّق عند تشغيل المتصفح القادم"); loadRecent(); } catch (e) { toast(e.message, true); } };
   } catch (e) { v.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
 }
 
 /* ---------------- actions ---------------- */
-async function launch() {
-  try { await api("POST", "/api/launch"); toast("يتم فتح المتصفح… الجلسة الجديدة تظهر بالقائمة"); setTimeout(loadSessions, 2500); }
-  catch (e) { toast(e.message, true); }
-}
-$("#btnLaunch").onclick = launch;
+$("#btnPick").onclick = pick;
 $("#btnFolder").onclick = () => api("POST", "/api/open-folder").catch(e => toast(e.message, true));
-$("#btnRefresh").onclick = () => { loadSessions(); if (S.cur && !S.dirty) openSession(S.cur.id, true); };
-$("#btnOpen").onclick = () => $("#file").click();
-$("#file").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = "";
-  if (!f) return;
-  try {
-    const j = await api("POST", "/api/import", {name: f.name, content: await f.text()});
-    await loadSessions(); await openSession(j.id); toast("تم فتح الملف كجلسة جديدة");
-  } catch (err) { toast(err.message, true); }
-};
+$("#btnRefresh").onclick = () => { loadRecent(); if (S.cur && !S.dirty) openFile(S.cur.path, true); };
+$("#file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) importFile(f); };
+// سحب ملف للنافذة
+document.addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drop"); });
+document.addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
+document.addEventListener("drop", e => {
+  e.preventDefault(); document.body.classList.remove("drop");
+  const f = e.dataTransfer.files[0]; if (f) importFile(f);
+});
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x === t));
   document.querySelectorAll(".view").forEach(x => x.classList.toggle("on", x.id === "v-" + t.dataset.v));
@@ -451,12 +456,14 @@ document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
 window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
 document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); if (S.dirty && S.cur && !S.cur.recording) save(); } });
 
-// تحديث تلقائي: قائمة الجلسات، والجلسة المفتوحة إذا كانت قيد التسجيل
-setInterval(() => {
-  loadSessions();
-  if (S.cur && S.cur.recording && !S.dirty) openSession(S.cur.id, true);
-}, 4000);
-loadSessions();
+// تحديث تلقائي: الجلسة المفتوحة إذا المتصفح يسجل فيها الآن
+setInterval(() => { if (S.cur && S.cur.recording && !S.dirty) openFile(S.cur.path, true); }, 4000);
+setInterval(loadRecent, 15000);
+// اللوحة تُغلق تلقائياً مع نافذتها
+const ping = () => api("POST", "/api/ping").catch(() => {});
+ping(); setInterval(ping, 2000);
+loadRecent();
+if (INITIAL) openFile(INITIAL);
 </script>
 </body>
 </html>

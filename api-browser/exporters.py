@@ -411,6 +411,7 @@ def _write(path, data, is_json=True):
 
 def session_files(base):
     return {
+        "apilog": base + ".apilog",
         "jsonl": base + ".jsonl",
         "har": base + ".har",
         "postman": base + ".postman_collection.json",
@@ -454,3 +455,28 @@ def export_all(records, analysis, base):
     if analysis is not None:
         _write(f["cookies"], analysis)
         _write(f["cookies_txt"], ck.to_netscape(analysis), is_json=False)
+
+
+# ---------------------------------------------------------------- ملف الجلسة الواحد
+SESSION_FORMAT = "api-browser-session"
+
+
+def write_session(path, records, analysis, meta=None):
+    """ملف .apilog واحد فيه كل شيء: الطلبات + الكوكيز المحللة. هذا الملف تفتحه لوحة الإعدادات."""
+    data = OrderedDict([
+        ("format", SESSION_FORMAT),
+        ("version", 2),
+        ("saved", __import__("datetime").datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+        ("meta", meta or {}),
+        ("records", records),
+        ("cookies", analysis),
+    ])
+    _write(path, data)
+
+
+def read_session(path):
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, dict) or data.get("format") != SESSION_FORMAT:
+        raise ValueError("هذا ليس ملف جلسة API Browser")
+    return data
