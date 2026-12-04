@@ -17,6 +17,11 @@ if errorlevel 1 (
   python -m playwright install chromium
 )
 
-rem لوحة التحكم: تفتح بالمتصفح الافتراضي، ومنها تبدأ التصفح وتفتح وتعدل الجلسات
-python panel.py
+python -c "import cryptography" 2>nul
+if errorlevel 1 (
+  echo Installing cryptography ^(for password-protected sessions^)...
+  python -m pip install cryptography
+)
+rem المتصفح: تصفح عادي، وعند الإغلاق ينشئ ملف جلسة .apilog تفتحه بلوحة الإعدادات
+python api_browser.py %*
 pause

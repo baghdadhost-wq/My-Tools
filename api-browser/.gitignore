@@ -1,4 +1,7 @@
 logs/
-browser_profile/
+browser_profile*/
+panel_profile/
+pending/
 settings.json
+recent.json
 __pycache__/
